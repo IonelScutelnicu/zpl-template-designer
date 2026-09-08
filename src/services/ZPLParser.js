@@ -1751,15 +1751,16 @@ export class ZPLParser {
         message: 'An inter-character gap outside 0 to 9999 dots was clamped to that range, which ZPL documents as the accepted values'
       });
     }
-    // Only the gap is drawn for a block. ^TB ignores both other directions outright,
-    // ^FB renders vertical as a single character, and its reverse placement differs
-    // from a plain text field's (the run ends at the origin rather than starting
-    // there) by a rule one measurement cannot pin. All of it still round-trips.
-    if (printDirection !== 'H' && data.type !== 'TEXT' && !state.warnedFieldParameterBlock) {
+    // ^TB ignores the direction outright — H, V and R print identically — so drawing it
+    // left-to-right IS the printer's behaviour and needs no warning. ^FB does diverge:
+    // it renders vertical as a single overstruck column, and places reverse so the run
+    // ends at the origin rather than starting there, by a rule one measurement cannot
+    // pin. Preserved in the ZPL either way.
+    if (printDirection !== 'H' && data.type === 'FIELDBLOCK' && !state.warnedFieldParameterBlock) {
       state.warnedFieldParameterBlock = true;
       state.warnings.push({
         command: '^FP',
-        message: 'Vertical and reverse print directions on a block field are preserved in the ZPL but drawn left-to-right on the canvas; only the character gap is laid out'
+        message: 'Vertical and reverse print directions on an ^FB block are preserved in the ZPL but drawn left-to-right on the canvas; only the character gap is laid out'
       });
     }
 

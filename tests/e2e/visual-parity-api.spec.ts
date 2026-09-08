@@ -688,6 +688,10 @@ ${regression.command}
         // gap past the declared width, which no single measurement pins.
         { name: 'gap in an ^FB block', zpl: '^FO100,60^AAN,18,10^FPH,20^FB300,3,0,L^FDABCD^FS' },
         { name: 'gap in a ^TB block', zpl: '^FO100,60^AAN,18,10^FPH,20^TBN,300,60^FDABCD^FS' },
+        // ^TB ignores the direction outright, so a vertical ^TB still draws the gap
+        // horizontally — identical to the case above. This is the one ^FP direction a
+        // block honours nothing of, and the reason isCharGapIgnored() exempts ^TB.
+        { name: 'gap in a vertical ^TB block', zpl: '^FO100,60^AAN,18,10^FPV,20^TBN,300,60^FDABCD^FS' },
     ];
 
     for (const fpCase of FP_PARITY_CASES) {

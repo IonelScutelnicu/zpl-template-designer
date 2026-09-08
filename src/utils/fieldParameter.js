@@ -34,12 +34,21 @@ export function clampCharGap(value) {
 }
 
 /**
- * The gap that actually moves glyphs. Labelary ignores it in vertical layout, and
- * the canvas has to agree with the preview — the stored value still round-trips.
+ * Whether the printer drops the gap for this field. Vertical stacks glyphs a font cell
+ * apart and spends no gap — except in a ^TB block, which ignores the ^FP direction
+ * outright: measured on Labelary, ^FPH,20 / ^FPV,20 / ^FPR,20 on a ^TB are
+ * pixel-identical to each other and all three draw the gap.
+ */
+export function isCharGapIgnored(element) {
+  return normalizePrintDirection(element?.printDirection) === 'V' && element?.type !== 'TEXTBLOCK';
+}
+
+/**
+ * The gap that actually moves glyphs. The canvas has to agree with the preview — the
+ * stored value still round-trips.
  */
 export function effectiveCharGap(element) {
-  if (normalizePrintDirection(element?.printDirection) === 'V') return 0;
-  return clampCharGap(element?.charGap);
+  return isCharGapIgnored(element) ? 0 : clampCharGap(element?.charGap);
 }
 
 /** Whether this field prints anything other than plain left-to-right. */

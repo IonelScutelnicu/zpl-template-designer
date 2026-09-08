@@ -4,7 +4,7 @@
 import { getBitmapFontAllowedSizes } from '../utils/zplFontSnap.js';
 import { DEFAULT_FONT_ID } from '../config/constants.js';
 import { supportsFieldTypeset } from '../utils/fieldAnchor.js';
-import { FP_MAX_CHAR_GAP, PRINT_DIRECTIONS } from '../utils/fieldParameter.js';
+import { FP_MAX_CHAR_GAP, PRINT_DIRECTIONS, isCharGapIgnored } from '../utils/fieldParameter.js';
 import { fontSizeSelectHtml } from './fontSizeSelect.js';
 import { fontPickerHtml } from './FontPicker.js';
 import { escapeHtml } from '../utils/dom-helpers.js';
@@ -334,27 +334,25 @@ export class PropertiesPanelRenderer {
 
   /**
    * ^FP print direction + inter-character gap, shared by TEXT, TEXTBLOCK and
-   * FIELDBLOCK. The gap is disabled for vertical layout because the printer
-   * ignores it there — the stored value still round-trips through the ZPL.
+   * FIELDBLOCK. Only the gap is offered for a block: measured on Labelary, ^TB prints
+   * H, V and R pixel-identically, and ^FB draws V as one overstruck column and R as
+   * each line reversed off the left edge. Neither is a layout worth authoring, so the
+   * direction control is TEXT-only. An imported block keeps whatever ^FP said — the
+   * value round-trips and ZPLParser warns about it.
    */
   renderFieldParameterControls(element) {
     const direction = element.printDirection || "H";
-    // A block prints only the gap: ^TB ignores the other two directions and ^FB
-    // lays them out by a rule the canvas does not reproduce, so say so rather than
-    // offer a control that silently does nothing.
-    const isBlock = element.type !== "TEXT";
-    const undrawn = isBlock && direction !== "H";
+    const gapIgnored = isCharGapIgnored(element);
     return `
       <div class="grid grid-cols-2 gap-3">
-        ${this.createSelectGroup("Print Direction", "prop-print-direction", direction, PRINT_DIRECTIONS)}
+        ${element.type === "TEXT" ? this.createSelectGroup("Print Direction", "prop-print-direction", direction, PRINT_DIRECTIONS) : ""}
         ${this.createInputGroup("Character Gap (dots)", "prop-char-gap", element.charGap || 0, "number", {
           min: 0,
           max: FP_MAX_CHAR_GAP,
-          disabled: direction === "V",
-          hint: direction === "V" ? "Ignored in vertical layout, as on the printer." : "",
+          disabled: gapIgnored,
+          hint: gapIgnored ? "Ignored in vertical layout, as on the printer." : "",
         })}
       </div>
-      ${undrawn ? `<p class="-mt-1 mb-3 text-[11px] leading-snug text-amber-600">Kept in the ZPL, but a block field is drawn left-to-right here; check the Preview.</p>` : ""}
     `;
   }
 
