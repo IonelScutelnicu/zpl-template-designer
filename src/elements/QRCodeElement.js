@@ -29,6 +29,7 @@ export class QRCodeElement extends ZPLElement {
         this.errorCorrection = opts.errorCorrection || 'Q'; // H, Q, M, L (high to low)
         this.inputMode = opts.inputMode === 'M' ? 'M' : 'A'; // A = automatic, M = manual
         this.qrManualMode = /^[ANBK]$/.test(opts.qrManualMode) ? opts.qrManualMode : 'A';
+        if (opts.qrStructuredAppend) this.qrStructuredAppend = opts.qrStructuredAppend;
         const byHeight = Number(opts.byHeight);
         if (Number.isFinite(byHeight) && byHeight >= 1) {
             this.byHeight = Math.round(byHeight);

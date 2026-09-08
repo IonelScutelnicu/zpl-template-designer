@@ -827,6 +827,9 @@ function buildBwipOptions(element, data) {
   }
   if (symbology === 'QR') {
     opts.eclevel = element.errorCorrection || 'Q';
+    if (element.inputMode === 'M' && element.qrManualMode === 'N') {
+      opts.text = opts.text.replace(/\D/gu, '');
+    }
     if (element.inputMode === 'M' && element.qrManualMode === 'B') {
       // Manual byte mode prefixes the segment with a four-digit byte count.
       // Zebra consumes that count and then chooses the most compact QR segment

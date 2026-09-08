@@ -2154,10 +2154,16 @@ export class ZPLParser {
     let errorCorrection = 'Q';
     let inputMode = 'A';
     let qrManualMode = '';
+    let qrStructuredAppend = '';
     let rawData = '';
 
     if (fdToken) {
-      const fdContent = this._decodeFieldDataToken(fdToken, fhToken);
+      let fdContent = this._decodeFieldDataToken(fdToken, fhToken);
+      const append = fdContent.match(/^(D\d{4}[0-9A-F]{2}),/i);
+      if (append) {
+        qrStructuredAppend = append[1];
+        fdContent = fdContent.slice(append[0].length);
+      }
       const standardMatch = fdContent.match(/^([HQML])([AM]),(.*)$/is);
       const shorthandMatch = fdContent.match(/^([HQML]),(.*)$/is);
       if (standardMatch) {
@@ -2195,6 +2201,7 @@ export class ZPLParser {
       errorCorrection,
       inputMode,
       qrManualMode,
+      ...(qrStructuredAppend ? { qrStructuredAppend } : {}),
       ...(group.isFT ? {} : { byHeight: state.barcodeDefaults.height }),
       reverse: hasReverse
     };

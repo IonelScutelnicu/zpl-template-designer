@@ -54,7 +54,8 @@ class QRSymbology {
   renderDefault(element, content) {
     const inputMode = element.inputMode === 'M' ? 'M' : 'A';
     const manualMode = inputMode === 'M' ? (element.qrManualMode || 'A') : '';
-    return `^BQN,${element.model},${element.magnification}${fieldData(`${element.errorCorrection}${inputMode},${manualMode}${content}`, element)}`;
+    const append = element.qrStructuredAppend ? `${element.qrStructuredAppend},` : '';
+    return `^BQN,${element.model},${element.magnification}${fieldData(`${append}${element.errorCorrection}${inputMode},${manualMode}${content}`, element)}`;
   }
 
   supportsOrientation() {

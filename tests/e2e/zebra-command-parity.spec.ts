@@ -1,5 +1,29 @@
 import { test, expect } from '../fixtures';
 
+test('QR structured-append controls survive import and export', async ({ page }) => {
+    await page.goto('/');
+    const result = await page.evaluate(async () => {
+        const [{ ZPLParser }, { SerializationService }] = await Promise.all([
+            import('/src/services/ZPLParser.js'), import('/src/services/SerializationService.js'),
+        ]);
+        const parser = new ZPLParser();
+        const service = new SerializationService();
+        return ['LM,N0123456789,A12AABB,B0006qrcode', 'LA,012345678912AABBqrcode'].map(data => {
+            const parsed = parser.parse(`^XA^FO20,20^BQ,2,10^FDD03048F,${data}^FS^XZ`);
+            const restored: any = service.createElementFromData(parsed.elements[0]);
+            const exported = restored.render();
+            return { prefix: restored.qrStructuredAppend, exported, mode: restored.inputMode,
+                content: parser.parse(`^XA${exported}^XZ`).elements[0].content === restored.content };
+        });
+    });
+    expect(result.map(item => item.mode)).toEqual(['M', 'A']);
+    for (const item of result) {
+        expect(item.prefix).toBe('D03048F');
+        expect(item.exported).toContain('^FDD03048F,L');
+        expect(item.content).toBe(true);
+    }
+});
+
 test('Code 128 mode D replaces the SSCC check digit in bars and interpretation text', async ({ page }) => {
     await page.goto('/');
     const result = await page.evaluate(async () => {
