@@ -1226,6 +1226,9 @@ export function getBarcodeGeometry(element, previewData = {}) {
     return { kind: 'empty' };
   }
   if (resolveSymbology(element) === 'TLC39') return getTlc39Geometry(element, data);
+  if (['PDF417', 'MICROPDF417'].includes(resolveSymbology(element)) && element.fieldOrigins?.[0] === null) {
+    return { kind: 'empty' };
+  }
   const opts = buildBwipOptions(element, data);
   const symbology = resolveSymbology(element);
   // A fixed ^B7 rectangle cannot grow to accommodate excess data. bwip silently

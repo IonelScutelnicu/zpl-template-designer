@@ -53,6 +53,7 @@ export class QRCodeElement extends ZPLElement {
         this.columns = opts.columns || 0;          // 0 = auto
         this.rows = opts.rows || 0;                // 0 = as many as the data needs
         this.truncate = opts.truncate || false;    // ^B7 t: drop the right row indicator
+        if (opts.fieldOrigins) this.fieldOrigins = opts.fieldOrigins.map(origin => origin && { ...origin });
         // Micro-PDF417 (^BF). Mode 0-33 selects a fixed rows×columns variant; reuses
         // moduleWidth (^BY) and rowHeight above for sizing.
         this.microPdfMode = opts.microPdfMode || 0;
@@ -110,7 +111,10 @@ export class QRCodeElement extends ZPLElement {
         const reverseCmd = this.reverse ? '^FR' : '';
         // The anchor needs the encoded module count, measured from the same
         // data the symbol will carry.
-        const pos = fieldOriginCommand(this, undefined, { previewData });
+        const pos = this.fieldOrigins && ['PDF417', 'MICROPDF417'].includes(this.symbology)
+            ? '^FM' + this.fieldOrigins.map(origin => origin
+                ? `${Math.round(this.x + origin.x)},${Math.round(this.y + origin.y)}` : 'e,e').join(',')
+            : fieldOriginCommand(this, undefined, { previewData });
         const by = (this.symbology === 'QR' || !this.symbology) && pos.startsWith('^FO')
             ? `^BY,,${qrOriginYBias(this)}`
             : '';

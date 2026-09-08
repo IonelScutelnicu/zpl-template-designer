@@ -26,7 +26,7 @@ const POWER_UP_FONT_HEIGHT = 9;
  */
 const KNOWN_COMMANDS = new Set([
   'XA', 'XZ', 'PW', 'PR', 'PO', 'PM', 'MN', 'LL', 'SD', 'LH', 'LT', 'LS', 'CI', 'MT',
-  'CF', 'CW', 'DY', 'PQ', 'FO', 'FT', 'A', 'FB', 'TB', 'FD', 'FH', 'FS', 'FR', 'SN', 'BC', 'BY',
+  'CF', 'CW', 'DY', 'PQ', 'FO', 'FT', 'FM', 'A', 'FB', 'TB', 'FD', 'FH', 'FS', 'FR', 'SN', 'BC', 'BY',
   'BQ', 'GB', 'GE', 'GC', 'GD', 'GF', 'GS', 'FX',
   // Native variable and clock commands are supported no-ops during import.
   'FE', 'FC', 'FN', 'SO',
@@ -754,6 +754,19 @@ export class ZPLParser {
     } else {
       const element = this._buildElement(group, state);
       if (element) {
+        const fm = group.commands.findLast(token => token.command === 'FM');
+        if (fm && ['PDF417', 'MICROPDF417'].includes(element.symbology)) {
+          const parts = fm.params.split(',');
+          element.x = (parseInt(parts[0]) || 0) + group.homeAtOpen.x;
+          element.y = (parseInt(parts[1]) || 0) + group.homeAtOpen.y;
+          element.fieldOrigins = [];
+          for (let i = 0; i + 1 < parts.length; i += 2) {
+            element.fieldOrigins.push(/e/i.test(parts[i] + parts[i + 1]) ? null : {
+              x: (parseInt(parts[i]) || 0) + group.homeAtOpen.x - element.x,
+              y: (parseInt(parts[i + 1]) || 0) + group.homeAtOpen.y - element.y,
+            });
+          }
+        }
         // Which data command the field arrived as. Recorded here rather
         // than in each of the per-type parsers, since they all reach their
         // data through the same ^FD/^FV lookup. Absent means ^FD. Read from

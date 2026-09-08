@@ -194,6 +194,11 @@ export function applyRescale({ elements, labelSettings, oldDpmm, newDpmm }) {
         el.width = scaleClamped(el.width, s, BARCODE_1D_WIDTH_BOUNDS);
         break;
       case 'QRCODE':
+        if (el.fieldOrigins) {
+          el.fieldOrigins = el.fieldOrigins.map(origin => origin && {
+            x: scalePos(origin.x, s), y: scalePos(origin.y, s),
+          });
+        }
         // The 2D element emits three commands with different dot fields; scale
         // the ones the active symbology actually uses (see QRCodeElement),
         // clamping each to its bound so we never emit out-of-range modules.

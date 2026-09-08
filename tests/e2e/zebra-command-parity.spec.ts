@@ -1,5 +1,37 @@
 import { test, expect } from '../fixtures';
 
+test('^FM preserves unused and excluded origins through edits and serialization', async ({ page }) => {
+    await page.goto('/');
+    const result = await page.evaluate(async () => {
+        const [{ ZPLParser }, { SerializationService }, { getBarcodeGeometry }, { applyRescale }] = await Promise.all([
+            import('/src/services/ZPLParser.js'), import('/src/services/SerializationService.js'),
+            import('/src/utils/barcodeGeometry.js'),
+            import('/src/services/DensityRescaleService.js'),
+        ]);
+        const parser = new ZPLParser();
+        const service = new SerializationService();
+        const parsed = parser.parse('^XA^LH10,20^FM100,100,e,e,100,1200^BY2^B7N,5,5,9,83^FDHELLO^FS^XZ');
+        const element: any = service.createElementFromData(parsed.elements[0]);
+        element.x += 30;
+        element.y += 40;
+        const restored: any = service.createElementFromData(service.serializeElement(element));
+        const exported = restored.render();
+        const roundtrip = parser.parse(`^XA${exported}^XZ`).elements[0];
+        const excluded = parser.parse('^XA^FMe,e,100,200^B7N,5,0,2,10^FDHELLO^FS^XZ').elements[0];
+        const normal = parser.parse('^XA^FO12,34^FM100,100,200,200^A0N,20,20^FDHELLO^FS^XZ').elements[0];
+        applyRescale({ elements: [restored], labelSettings: parsed.labelSettings, oldDpmm: 8, newDpmm: 16 });
+        return { exported, origins: roundtrip.fieldOrigins, x: roundtrip.x, y: roundtrip.y,
+            scaled: restored.render(),
+            excluded: getBarcodeGeometry(excluded).kind, normal: { x: normal.x, y: normal.y } };
+    });
+    expect(result.exported).toContain('^FM130,140,e,e,130,1240');
+    expect(result.origins).toEqual([{ x: 0, y: 0 }, null, { x: 0, y: 1100 }]);
+    expect([result.x, result.y]).toEqual([130, 140]);
+    expect(result.excluded).toBe('empty');
+    expect(result.normal).toEqual({ x: 12, y: 34 });
+    expect(result.scaled).toContain('^FM260,280,e,e,260,2480');
+});
+
 test('QR structured-append controls survive import and export', async ({ page }) => {
     await page.goto('/');
     const result = await page.evaluate(async () => {
