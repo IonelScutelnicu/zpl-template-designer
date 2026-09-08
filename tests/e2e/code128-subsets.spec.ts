@@ -185,7 +185,12 @@ test.describe('Code 128 automatic modes (^BC m=A/D/U)', () => {
     });
 
     test('a start-subset prefix is data, not a start code', async ({ page }) => {
-        // The automatic modes read no invocation code except >8.
+        // Automatic mode keeps invocation syntax as literal data.
         expect(await autoCodewords(page, '>;99')).toEqual([104, 30, 27, 25, 25]);
+    });
+
+    test('>8 stays literal in automatic mode', async ({ page }) => {
+        expect(await autoCodewords(page, '>81234')).toEqual([104, 30, 24, 99, 12, 34]);
+        expect(await autoText(page, '>81234')).toBe('>81234');
     });
 });

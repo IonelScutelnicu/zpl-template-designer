@@ -7,7 +7,7 @@ import bwipjs from '../vendor/bwip-js.mjs';
 import { maxicodeGeometry, maxicodeSize, maxicodeScmText } from '../barcodes/maxicodeGeometry.js';
 import { getTlc39Geometry } from '../barcodes/tlc39Geometry.js';
 import { DATABAR_BCID, DATABAR_TYPES, DATABAR_TYPE_NUM, DATABAR_TYPE_BY_NUM, databarBwipText, expandStackedDatabar } from '../barcodes/databarGeometry.js';
-import { code128RawText, encodeCode128, encodeCode128Auto, uccCaseDigits } from '../barcodes/code128Encoder.js';
+import { code128RawText, encodeCode128, encodeCode128Auto, uccCaseDigits, uccEanData } from '../barcodes/code128Encoder.js';
 import { pdf417RawText } from '../barcodes/pdf417Encoder.js';
 import { zplAztecHighLevelBits } from '../barcodes/aztecZplEncoder.js';
 import { resolvePlaceholders } from './placeholders.js';
@@ -740,7 +740,7 @@ export function microPdf417Version(mode) {
 function code128Codewords(element, data) {
   const mode = element.code128Mode;
   if (mode === 'U') return encodeCode128Auto(uccCaseDigits(data).bars, true).codewords;
-  if (mode === 'D') return encodeCode128Auto(String(data ?? '').replace(/[()]/gu, ''), true).codewords;
+  if (mode === 'D') return encodeCode128Auto(uccEanData(data).bars, true).codewords;
   if (mode === 'A') return encodeCode128Auto(data, false).codewords;
   return encodeCode128(data, element.code128Subset).codewords;
 }

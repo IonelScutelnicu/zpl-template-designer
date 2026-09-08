@@ -9,7 +9,7 @@ import {
   normalizeUpcEanExt,
   plesseyCheckDigits,
 } from '../utils/barcodeGeometry.js';
-import { code128AutoText, encodeCode128, uccCaseDigits } from './code128Encoder.js';
+import { code128AutoText, encodeCode128, uccCaseDigits, uccEanData } from './code128Encoder.js';
 import { renderFieldDataCommand } from '../utils/zplFieldData.js';
 
 function fieldData(element, value) {
@@ -58,8 +58,9 @@ class BarcodeSymbology {
   displayText(element, data = '') {
     const mode = code128Mode(element);
     // U prints every digit the field held plus the check digit, even the ones past the
-    // 19 the bars carry; A and D print the data as written, parentheses included.
+    // 19 the bars carry. D preserves presentation punctuation around corrected data.
     if (mode === 'U') return uccCaseDigits(data).text;
+    if (mode === 'D') return uccEanData(data).text;
     if (mode !== 'N') return code128AutoText(data);
     // Invocation codes steer the encoder and never reach the readable line, and
     // characters the active subset cannot carry are not printed at all — both of

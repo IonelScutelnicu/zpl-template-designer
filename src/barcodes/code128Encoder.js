@@ -156,24 +156,39 @@ export function encodeCode128(data, startSubset = 'B') {
 
 const FNC1_VALUE = 102;
 
-/** Split automatic-mode data, where only `>8` invokes FNC1 and `>>` stays literal. */
-function readAutoItems(source) {
+/** Mode A keeps invocation syntax literal; GS1 mode D still recognizes FNC1. */
+function readAutoItems(source, gs1 = false) {
   const items = [];
-  for (let i = 0; i < source.length;) {
-    if (source[i] === '>' && source[i + 1] === '8') {
+  for (let i = 0; i < source.length; i++) {
+    if (gs1 && source[i] === '>' && source[i + 1] === '8') {
       items.push({ fnc1: true });
-      i += 2;
-      continue;
+      i++;
+    } else {
+      items.push({ char: source[i] });
     }
-    items.push({ char: source[i] });
-    i += 1;
   }
   return items;
 }
 
-/** Every character an automatic mode would print, FNC1 invocations removed. */
+/** Every character an automatic mode would print. */
 export function code128AutoText(data) {
   return readAutoItems(data || '').filter(item => item.char !== undefined).map(item => item.char).join('');
+}
+
+/** Mode D retains presentation punctuation but replaces SSCC/GTIN check digits. */
+export function uccEanData(data) {
+  let text = String(data ?? '');
+  text = text.replace(/(^|\()(00|01|02)(\)?)([\d ]+)/gu, (match, open, ai, close, body) => {
+    const count = ai === '00' ? 18 : 14;
+    const digits = body.replace(/ /g, '');
+    if (digits.length < count) return match;
+    let sum = 0;
+    for (let i = 0; i < count - 1; i++) sum += Number(digits[i]) * (i % 2 === 0 ? 3 : 1);
+    const check = String((10 - sum % 10) % 10);
+    let index = 0;
+    return open + ai + close + body.replace(/\d/g, digit => ++index === count ? check : digit);
+  });
+  return { bars: text.replace(/[() ]/gu, ''), text: text.replace(/>8/g, '') };
 }
 
 /** Normalize UCC Case data to 19 digits and append its mod-10 check digit. */
@@ -215,12 +230,12 @@ function abFor(items, from) {
  * Encode ^BC automatic modes. Subset C takes runs of 4+ digits at an edge or
  * 6+ internally; odd runs spend their first digit in A/B (ISO/IEC 15417 Annex B).
  *
- * @param {string} data - ^FD content (only `>8`, the FNC1 invocation, is read)
+ * @param {string} data - ^FD content (GS1 modes recognize the `>8` separator)
  * @param {boolean} leadingFnc1 - prepend FNC1, which is what makes m=D/U a GS1-128
  * @returns {{ codewords: number[], text: string }} same shape as encodeCode128
  */
 export function encodeCode128Auto(data, leadingFnc1 = false) {
-  const items = readAutoItems(data || '');
+  const items = readAutoItems(data || '', leadingFnc1);
   const leadingDigits = digitRunLength(items, 0);
   // Start C for exactly two digits or a leading run of 4+; three starts in A/B.
   let subset = (leadingDigits >= 4 || (leadingDigits === 2 && items.length === 2))
@@ -235,10 +250,9 @@ export function encodeCode128Auto(data, leadingFnc1 = false) {
     const item = items[i];
     if (item.fnc1) {
       codewords.push(FNC1_VALUE);
-      i += 1;
+      i++;
       continue;
     }
-
     if (subset === 'C') {
       if (isDigitItem(items[i]) && isDigitItem(items[i + 1])) {
         const pair = `${items[i].char}${items[i + 1].char}`;
