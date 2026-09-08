@@ -1218,6 +1218,12 @@ export function getBarcodeGeometry(element, previewData = {}) {
   if (resolveSymbology(element) === 'TLC39') return getTlc39Geometry(element, data);
   const opts = buildBwipOptions(element, data);
   const symbology = resolveSymbology(element);
+  // A fixed ^B7 rectangle cannot grow to accommodate excess data. bwip silently
+  // increases rows, whereas the printer leaves an overflowing field blank.
+  if (symbology === 'PDF417' && element.columns > 0 && opts.rows > 0
+    && opts.text.length / 4 + 1 + 2 ** (opts.eclevel + 1) > opts.columns * opts.rows) {
+    return { kind: 'empty' };
+  }
   // Code 39 & Interleaved 2 of 5 take their wide:narrow ratio from the element (^BY
   // ratio), not bwip. The printer can only print whole dots, so the wide bar is
   // floor(w·r) dots and the *effective* ratio is floor(w·r)/w — not the literal r (see
