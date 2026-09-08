@@ -157,6 +157,31 @@ export function resolveFontCellHeight(metrics) {
 }
 
 /**
+ * The ZPL character cell WIDTH in dots that ^FPR anchors a reversed run to: the run's
+ * right edge sits one cell right of the field origin, then walks left placing each
+ * character's own advance. For a monospace bitmap font the cell IS every advance, so
+ * the anchor is invisible there — which is why only Font 0 ever showed the drift.
+ *
+ * Measured on Labelary (^A0N,60,w, single 'S', anchor solved from the ink edges):
+ * w=20/40/60/80/100/120 give K/w = 0.733/0.758/0.752/0.747/0.764/0.759 — 0.75 within
+ * the ±1-dot rounding of an ink measurement, and the same 0.75 Zebra uses for a
+ * scalable font's baseline. A ^A0N with no width parameter measures as width = HEIGHT
+ * (K=45 at height 60), not height x aspectRatio, so the ZPL height is the fallback
+ * here rather than the drawing-calibrated snappedWidth.
+ *
+ * @param {Object} metrics Result from resolveFontMetrics
+ * @returns {number} cell width in dots, or 0 to fall back to the first advance
+ */
+export function resolveReverseCellWidth(metrics) {
+  const { snappedHeight, snappedWidth, hasExplicitWidth, isBitmap } = metrics;
+  if (isBitmap) return 0;
+  return (hasExplicitWidth ? snappedWidth : snappedHeight) * REVERSE_CELL_RATIO;
+}
+
+/** ^FPR's cell width as a fraction of the ^A width, for scalable fonts. */
+const REVERSE_CELL_RATIO = 0.75;
+
+/**
  * Labelary-calibrated ^FO-to-baseline offset in dots. Bitmap fonts add cell
  * padding to snappedHeight; scalable/downloaded fonts use floor(0.75 * height).
  * This differs from resolveBaselinePlacement().fillY, which is a canvas draw

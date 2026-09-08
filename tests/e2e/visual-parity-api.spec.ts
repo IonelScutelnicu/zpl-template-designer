@@ -682,6 +682,13 @@ ${regression.command}
         { name: 'vertical under a rotated font', zpl: '^FO200,60^AAR,18,10^FPV^FDABCD^FS' },
         { name: 'reverse under a rotated font', zpl: '^FO200,200^AAR,18,10^FPR^FDABCD^FS' },
         { name: 'vertical in font 0', zpl: '^FO200,60^A0N,40,40^FPV^FDABCD^FS' },
+        // Reverse in Font 0. Every other reverse case is a monospace font, where the
+        // run's anchor cell and its advances are the same number and a wrong anchor is
+        // invisible; only a proportional font separates them. 'Sample Text' starts wide
+        // and ends narrow, so an anchor error shows up as a left/width mismatch.
+        { name: 'reverse in font 0', zpl: '^FO500,60^A0N,60,40^FPR^FDSample Text^FS' },
+        { name: 'reverse in font 0 with no width', zpl: '^FO600,60^A0N,40^FPR^FDSample Text^FS' },
+        { name: 'reverse in font 0 with a gap', zpl: '^FO500,60^A0N,60,40^FPR,12^FDSample^FS' },
         // Blocks draw the gap (and wrap by it); the other two directions are warned
         // about rather than drawn, so they are deliberately not asserted here. Nor is
         // the wrap BOUNDARY: Labelary lets a block's last character start up to one

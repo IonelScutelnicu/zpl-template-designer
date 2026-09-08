@@ -69,11 +69,19 @@ export function fieldParameterCommand(element) {
  * Leading edges of each character along the field's reading axis, in whatever unit
  * the advances are given in. Horizontal is the ordinary pen walk; reverse walks
  * backwards and, per measurement, spends one gap BEFORE every character — so even a
- * single-character field starts one gap left of the origin, and the run's right edge
- * lands at `advance - gap` rather than at the origin.
+ * single-character field starts one gap left of the origin.
  *
  *   H  offset_i = sum(advances[0..i-1]) + i*gap
- *   R  offset_i = -sum(advances[0..i-1]) - (i+1)*gap
+ *   R  offset_i = cell - sum(advances[0..i]) - (i+1)*gap
+ *
+ * Reverse anchors the run's RIGHT edge one nominal character cell right of the origin
+ * and then hangs each character's own advance off it, walking left. Measured on
+ * Labelary with Font 0: `^FPR^FDS^FS` and `^FPR^FDt^FS` at ^A0N,60,40 both end their
+ * cell at origin+30 even though 'S' advances 21 and 't' 11, and a reversed run is
+ * pixel-identical to the reversed STRING printed horizontally, just translated. So the
+ * spacing between two glyphs is the advance of the one on the LEFT, not the one on the
+ * right. For a monospace font every advance equals the cell and this collapses back to
+ * a plain backwards walk, which is why fonts A-H never showed it.
  *
  * Vertical does not use this axis at all; it stacks along the perpendicular one, so
  * its offsets are all zero and `max` is simply the widest character.
@@ -81,21 +89,29 @@ export function fieldParameterCommand(element) {
  * @param {number[]} advances Natural advance of each character
  * @param {'H'|'V'|'R'} direction
  * @param {number} gap
+ * @param {number} [cellWidth=0] Nominal cell width for the reverse anchor, in the same
+ *        unit as `advances`. 0 falls back to the first advance, which is exact for a
+ *        monospace font and the only sensible guess without font metrics.
  * @returns {{offsets: number[], min: number, max: number}} `min`/`max` bound the run
  *          relative to the field origin, and are 0/0 for empty text.
  */
-export function layoutCharOffsets(advances, direction, gap = 0) {
+export function layoutCharOffsets(advances, direction, gap = 0, cellWidth = 0) {
   const offsets = [];
   let min = 0;
   let max = 0;
   let walked = 0;
   const resolved = normalizePrintDirection(direction);
   const reverse = resolved === 'R';
+  const cell = cellWidth || advances[0] || 0;
 
   for (let i = 0; i < advances.length; i += 1) {
     // Vertical does not move along this axis at all: every character starts at the
     // origin and the stack grows along the perpendicular one.
-    const offset = resolved === 'V' ? 0 : reverse ? -walked - (i + 1) * gap : walked + i * gap;
+    const offset = resolved === 'V'
+      ? 0
+      : reverse
+        ? cell - walked - advances[i] - (i + 1) * gap
+        : walked + i * gap;
     offsets.push(offset);
     min = Math.min(min, offset);
     max = Math.max(max, offset + advances[i]);

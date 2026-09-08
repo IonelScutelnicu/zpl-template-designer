@@ -2,7 +2,7 @@
 // Orchestrates rendering of all element types on HTML5 Canvas
 
 import { fieldBlockExtents, isSpatial } from './utils/geometry.js';
-import { resolveFontMetrics, resolveFontCellHeight, measureStyledText } from './utils/fontMetrics.js';
+import { resolveFontMetrics, resolveFontCellHeight, resolveReverseCellWidth, measureStyledText } from './utils/fontMetrics.js';
 import { effectiveCharGap, layoutCharOffsets, normalizePrintDirection, runLeadOffset, segmentForDirection } from './utils/fieldParameter.js';
 import { resolvePlaceholders } from './utils/placeholders.js';
 import { collapseLineBreaks } from './utils/zplFieldData.js';
@@ -378,7 +378,9 @@ export class CanvasRenderer {
     const perChar = direction !== 'H' || charGap > 0;
     const chars = perChar ? segmentForDirection(text, direction) : [];
     const layout = perChar
-      ? layoutCharOffsets(chars.map(ch => measureStyledText(this.ctx, ch, fontConfig, fontSize, 1)), direction, charGap)
+      ? layoutCharOffsets(
+        chars.map(ch => measureStyledText(this.ctx, ch, fontConfig, fontSize, 1)),
+        direction, charGap, resolveReverseCellWidth(metrics) / scaleX)
       : null;
     const measuredWidth = layout
       ? (layout.max - layout.min) * scaleX

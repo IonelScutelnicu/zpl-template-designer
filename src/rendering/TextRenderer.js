@@ -1,7 +1,7 @@
 // Text Renderer
 // Renders TEXT elements on canvas
 
-import { resolveFontMetrics, resolveBaselinePlacement, resolveFontCellHeight, measureStyledText, drawStyledText } from '../utils/fontMetrics.js';
+import { resolveFontMetrics, resolveBaselinePlacement, resolveFontCellHeight, resolveReverseCellWidth, measureStyledText, drawStyledText } from '../utils/fontMetrics.js';
 import { drawWithReverse } from './reverseOverlay.js';
 import { resolvePlaceholders } from '../utils/placeholders.js';
 import { collapseLineBreaks } from '../utils/zplFieldData.js';
@@ -53,7 +53,9 @@ export class TextRenderer {
     const perChar = direction !== 'H' || charGap > 0;
     const chars = perChar ? segmentForDirection(text, direction) : [];
     const advances = chars.map(ch => measureStyledText(ctx, ch, fontConfig, fontSize, 1));
-    const layout = perChar ? layoutCharOffsets(advances, direction, charGap) : null;
+    // Like charGap, the cell is an absolute dot value placed in the pre-scaleX frame.
+    const reverseCell = (resolveReverseCellWidth(fontMetrics) * scale) / scaleX;
+    const layout = perChar ? layoutCharOffsets(advances, direction, charGap, reverseCell) : null;
     const textWidth = layout
       ? (layout.max - layout.min) * scaleX
       : measureStyledText(ctx, text, fontConfig, fontSize, scaleX);
