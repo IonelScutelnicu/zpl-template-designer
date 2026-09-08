@@ -74,6 +74,7 @@ export class QRCodeElement extends ZPLElement {
         // width (^BR m) and rowHeight = bar height (^BR h). Linear variants (omni,
         // truncated, limited, expanded) render as bars; stacked / stacked-omni as a matrix.
         this.databarType = opts.databarType || 'omni'; // 'omni'|'truncated'|'stacked'|'stackedomni'|'limited'|'expanded'
+        this.databarSeparator = opts.databarSeparator || 2;
         // TLC39 (^BT). Keep moduleWidth/rowHeight as compatibility aliases for w1/h1.
         this.tlc39Code39Width = opts.tlc39Code39Width;
         this.tlc39Ratio = opts.tlc39Ratio;

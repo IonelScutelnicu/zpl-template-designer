@@ -72,3 +72,18 @@ guarded by a regression test that fails if the patch is missing.
   ASCII automatic-mode data; non-ASCII automatic data keeps stock segmentation.
 - **Guard test:** `tests/e2e/barcode-symbology.spec.ts` →
   "QR automatic input uses Zebra mode boundaries for mixed payloads".
+
+## 4. Zebra composite component input and row heights
+
+- **Files:** `bwipp.mjs` (`bwipp_gs1_cc`, `bwipp_databaromnicomposite`,
+  `bwipp_upcacomposite`); `bwip-js.mjs` (`ToRaw`).
+- **Change:** the opt-in `zplraw` option accepts an unbracketed secondary
+  component as the GS1 general-purpose field, bypassing AI validation for that
+  component. Ordinary calls retain GS1 AI processing. `ToRaw` also exposes
+  `rowheights`, allowing the renderer to expand each composite row correctly.
+- **Why:** `^BR` accepts `primary|secondary` with arbitrary secondary text.
+  Treating the whole field as the primary loses the composite component and can
+  change the primary's digits. The raw matrix mixes short component/separator
+  rows with tall linear bars, so uniform row scaling cannot reproduce it.
+- **Guard tests:** `tests/e2e/zebra-command-parity.spec.ts`, cases `032-br`
+  and `033-br`, compare against the original Labelary references.

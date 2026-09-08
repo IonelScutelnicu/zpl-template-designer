@@ -5,11 +5,12 @@ export const DATABAR_BCID = {
   stackedomni: 'databarstackedomni',
   limited: 'databarlimited',
   expanded: 'databarexpanded',
+  upca: 'upca',
 };
 
-export const DATABAR_TYPES = ['omni', 'truncated', 'stacked', 'stackedomni', 'limited', 'expanded'];
-export const DATABAR_TYPE_NUM = { omni: 1, truncated: 2, stacked: 3, stackedomni: 4, limited: 5, expanded: 6 };
-export const DATABAR_TYPE_BY_NUM = { 1: 'omni', 2: 'truncated', 3: 'stacked', 4: 'stackedomni', 5: 'limited', 6: 'expanded' };
+export const DATABAR_TYPES = ['omni', 'truncated', 'stacked', 'stackedomni', 'limited', 'expanded', 'upca'];
+export const DATABAR_TYPE_NUM = { omni: 1, truncated: 2, stacked: 3, stackedomni: 4, limited: 5, expanded: 6, upca: 7 };
+export const DATABAR_TYPE_BY_NUM = { 1: 'omni', 2: 'truncated', 3: 'stacked', 4: 'stackedomni', 5: 'limited', 6: 'expanded', 7: 'upca' };
 
 // GS1 DataBar linear variants have a fixed nominal bar height defined by the GS1
 // spec as a multiple of X (the module width = magnification). Labelary ignores the
@@ -17,7 +18,7 @@ export const DATABAR_TYPE_BY_NUM = { 1: 'omni', 2: 'truncated', 3: 'stacked', 4:
 // (verified live: omni=33X, truncated=13X, limited=10X, expanded=34X), so we drive
 // the canvas height from magnification too. Stacked / stacked-omni are multi-row
 // and get their height from the module matrix, so they're not listed here.
-const DATABAR_LINEAR_X_HEIGHT = { omni: 33, truncated: 13, limited: 10, expanded: 34 };
+const DATABAR_LINEAR_X_HEIGHT = { omni: 33, truncated: 13, limited: 10, expanded: 34, upca: 74 };
 
 /** Nominal bar height (in dots) for a linear GS1 DataBar variant, matching Labelary. */
 export function databarLinearBarDots(element) {
@@ -66,8 +67,28 @@ function databarGtin13(data) {
 }
 
 export function databarBwipText(element, data = '') {
+  if (element.databarType === 'upca') return String(data).replace(/\D/g, '').slice(0, 11).padStart(11, '0');
   if (element.databarType === 'expanded') {
     return data.includes('(') ? data : `(01)${databarGtin13(data)}`;
   }
   return `(01)${databarGtin13(data)}`;
+}
+
+/** Expand the composite encoder's variable-height rows at printer module resolution. */
+export function expandDatabarComposite(element, raw) {
+  const heights = [...raw.rowheights];
+  const upca = element.databarType === 'upca';
+  if (upca) heights[heights.length - 1] = 74;
+  else heights[heights.length - 2] = element.databarSeparator || DATABAR_SEPARATOR_HEIGHT;
+  // ^BR includes the left quiet-zone inset in its field origin.
+  const inset = upca ? 4 : 1;
+  const cols = raw.pixx + inset;
+  const rows = heights.reduce((sum, height) => sum + height, 0);
+  const pixs = new Uint8Array(cols * rows);
+  let y = 0;
+  heights.forEach((height, row) => {
+    const bits = raw.pixs.slice(row * raw.pixx, (row + 1) * raw.pixx);
+    for (let h = 0; h < height; h++, y++) pixs.set(bits, y * cols + inset);
+  });
+  return { kind: 'matrix', cols, rows, pixs };
 }

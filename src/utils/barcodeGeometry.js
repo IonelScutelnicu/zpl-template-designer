@@ -6,7 +6,7 @@
 import bwipjs from '../vendor/bwip-js.mjs';
 import { maxicodeGeometry, maxicodeSize, maxicodeScmText } from '../barcodes/maxicodeGeometry.js';
 import { getTlc39Geometry } from '../barcodes/tlc39Geometry.js';
-import { DATABAR_BCID, DATABAR_TYPES, DATABAR_TYPE_NUM, DATABAR_TYPE_BY_NUM, databarBwipText, expandStackedDatabar } from '../barcodes/databarGeometry.js';
+import { DATABAR_BCID, DATABAR_TYPES, DATABAR_TYPE_NUM, DATABAR_TYPE_BY_NUM, databarBwipText, expandStackedDatabar, expandDatabarComposite } from '../barcodes/databarGeometry.js';
 import { code128RawText, encodeCode128, encodeCode128Auto, uccCaseDigits, uccEanData } from '../barcodes/code128Encoder.js';
 import { pdf417RawText } from '../barcodes/pdf417Encoder.js';
 import { zplAztecHighLevelBits } from '../barcodes/aztecZplEncoder.js';
@@ -944,7 +944,14 @@ function buildBwipOptions(element, data) {
     // The databarType picks the bwip bcid; the data is a (01) GTIN (or a GS1 element
     // string for expanded). See databarBwipText / DATABAR_BCID.
     opts.bcid = DATABAR_BCID[element.databarType] || 'databaromni';
-    opts.text = databarBwipText(element, data);
+    const split = data.indexOf('|');
+    opts.text = databarBwipText(element, split < 0 ? data : data.slice(0, split));
+    if (split >= 0 && ['omni', 'upca'].includes(element.databarType || 'omni')) {
+      opts.bcid += 'composite';
+      opts.text += data.slice(split);
+      opts.zplraw = true;
+      opts.dontlint = true;
+    }
   }
   return opts;
 }
@@ -1244,7 +1251,7 @@ export function getBarcodeGeometry(element, previewData = {}) {
   // so their geometry depends on element.width — fold that in too.
   const ratioKey = symbology === 'PLESSEY' ? effRatio
     : (symbology === 'PLANET' || symbology === 'POSTNET') ? (element.width || 2)
-    : wnRatio;
+    : symbology === 'GS1DATABAR' ? (element.databarSeparator || 2) : wnRatio;
   // Every option that changes the symbol has to appear here. ^B7's r (opts.rows)
   // is one of them: it sizes the stack independently of the column count, so
   // without it two PDF417s differing only in rows share whichever rendered first.
@@ -1271,7 +1278,8 @@ export function getBarcodeGeometry(element, previewData = {}) {
       const rows = o.pixs.length / cols;
       // Stacked GS1 DataBar rows have non-uniform X-heights that bwip collapses to
       // single module rows; expand them so the matrix renderer matches Labelary.
-      result = (symbology === 'GS1DATABAR' && expandStackedDatabar(element, cols, rows, o.pixs))
+      result = (symbology === 'GS1DATABAR' && opts.zplraw && expandDatabarComposite(element, o))
+        || (symbology === 'GS1DATABAR' && expandStackedDatabar(element, cols, rows, o.pixs))
         || { kind: 'matrix', cols, rows, pixs: o.pixs };
     } else if (o && o.sbs) {
       // bwip-js encodes Code 39 at a fixed 3:1 and Interleaved 2 of 5 at 2:1

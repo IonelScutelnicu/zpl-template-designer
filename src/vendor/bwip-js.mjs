@@ -285,7 +285,8 @@ function ToRaw(bcid, text, options) {
 
     // bwip-js uses Maps to emulate PostScript dictionary objects; but Maps
     // are not a typical/expected return value.  Convert to plain-old-objects.
-    var ids = { pixs:1, pixx:1, pixy:1, sbs:1, bbs:1, bhs:1, txt:1, width:1, height:1 };
+    // PATCHED(zebra-composite): retain nonuniform matrix row heights for ^BR.
+    var ids = { pixs:1, pixx:1, pixy:1, rowheights:1, sbs:1, bbs:1, bhs:1, txt:1, width:1, height:1 };
     for (var i = 0; i < stack.length; i++) {
         var elt = stack[i];
         if (elt instanceof Map) {

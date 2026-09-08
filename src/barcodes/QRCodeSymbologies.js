@@ -3,11 +3,10 @@ import { placeholderNames } from '../utils/placeholders.js';
 import { drawLinear, drawMatrix, drawMaxiCode, drawPlaceholder } from '../rendering/barcodeRender.js';
 import { drawWithReverse } from '../rendering/reverseOverlay.js';
 import { maxicodeSize, maxicodePitchDots } from './maxicodeGeometry.js';
-import { databarLinearBarDots, DATABAR_SEPARATOR_HEIGHT } from './databarGeometry.js';
+import { databarLinearBarDots, DATABAR_SEPARATOR_HEIGHT, DATABAR_TYPE_NUM, DATABAR_TYPE_BY_NUM } from './databarGeometry.js';
 import { BY_DEFAULT_HEIGHT } from '../config/constants.js';
 
-export const DATABAR_TYPE_NUM = { omni: 1, truncated: 2, stacked: 3, stackedomni: 4, limited: 5, expanded: 6 };
-export const DATABAR_TYPE_BY_NUM = { 1: 'omni', 2: 'truncated', 3: 'stacked', 4: 'stackedomni', 5: 'limited', 6: 'expanded' };
+export { DATABAR_TYPE_NUM, DATABAR_TYPE_BY_NUM };
 
 export function qrOriginYBias(element) {
   if (element.positionType === 'FT') return BY_DEFAULT_HEIGHT;
@@ -378,7 +377,7 @@ class GS1DataBarSymbology extends QRSymbology {
 
   render(element, content) {
     const t = DATABAR_TYPE_NUM[element.databarType] || 1;
-    return `^BR${orientationParam(element)},${t},${element.magnification || 5},${DATABAR_SEPARATOR_HEIGHT},${element.rowHeight || 40}${fieldData(content, element)}`;
+    return `^BR${orientationParam(element)},${t},${element.magnification || 5},${element.databarSeparator || DATABAR_SEPARATOR_HEIGHT},${element.rowHeight || 40}${fieldData(content, element)}`;
   }
 
   parse(parser, group, token, fdToken, hasReverse, fhToken) {
@@ -392,6 +391,7 @@ class GS1DataBarSymbology extends QRSymbology {
       orientation: parseOrientation(parts[0], token.fwOrientation),
       databarType: DATABAR_TYPE_BY_NUM[parseInt(parts[1], 10)] || 'omni',
       magnification: intParam(parts[2], 5),
+      databarSeparator: intParam(parts[3], DATABAR_SEPARATOR_HEIGHT),
       rowHeight: intParam(parts[4], 40),
       reverse: hasReverse,
     };
@@ -430,6 +430,7 @@ class GS1DataBarSymbology extends QRSymbology {
         ["stackedomni", "Stacked Omnidirectional"],
         ["limited", "Limited"],
         ["expanded", "Expanded"],
+        ["upca", "UPC-A"],
       ])}
       ${panel.createInputGroup("Magnification", "prop-magnification", element.magnification, "number", bounds.GS1DATABAR.magnification)}
       ${panel.createInputGroup("Bar Height", "prop-row-height", element.rowHeight, "number", bounds.GS1DATABAR.rowHeight)}

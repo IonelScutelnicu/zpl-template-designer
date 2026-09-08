@@ -37798,9 +37798,17 @@ function bwipp_gs1_cc() {
             bwipp_raiseerror(); //#35455
         } //#35455
     } //#35455
-    $k[$j++] = $_.barcode; //#35459
-    $k[$j++] = 'ai'; //#35459
-    bwipp_gs1process(); //#35459
+    // PATCHED(zebra-composite): ^BR permits an unbracketed general-purpose
+    // component. Keep the normal GS1 AI processing unless explicitly requested.
+    if ($get($_.options, "zplraw")) {
+        $k[$j++] = $a([""]);
+        $k[$j++] = $a([$_.barcode]);
+        $k[$j++] = $a([false]);
+    } else {
+        $k[$j++] = $_.barcode; //#35459
+        $k[$j++] = 'ai'; //#35459
+        bwipp_gs1process(); //#35459
+    }
     var _1j = $k[--$j]; //#35460
     $_.fncs = _1j; //#35460
     var _1k = $k[--$j]; //#35461
@@ -39674,10 +39682,13 @@ function bwipp_upcacomposite() {
     var _C = $s($_.comp.length + 18); //#36613
     $puti(_C, 0, "(01)00000000000000"); //#36614
     $puti(_C, 18, $_.comp); //#36615
-    $k[$j++] = _C; //#36616
-    $k[$j++] = 'ai'; //#36616
-    bwipp_gs1process(); //#36616
-    $j -= 3; //#36616
+    // PATCHED(zebra-composite): the secondary field is raw ^BR data.
+    if (!$get($_.options, "zplraw")) {
+        $k[$j++] = _C; //#36616
+        $k[$j++] = 'ai'; //#36616
+        bwipp_gs1process(); //#36616
+        $j -= 3; //#36616
+    }
     $_.bwipp_dontdraw = true; //#36621
     $k[$j++] = $_.linear; //#36622
     $k[$j++] = $_.options; //#36622
@@ -40626,10 +40637,13 @@ function bwipp_databaromnicomposite() {
     var _H = $s($_.linear.length + $_.comp.length); //#37156
     $puti(_H, 0, $_.linear); //#37157
     $puti(_H, $_.linear.length, $_.comp); //#37158
-    $k[$j++] = _H; //#37159
-    $k[$j++] = 'ai'; //#37159
-    bwipp_gs1process(); //#37159
-    $j -= 3; //#37159
+    // PATCHED(zebra-composite): the secondary field is raw ^BR data.
+    if (!$get($_.options, "zplraw")) {
+        $k[$j++] = _H; //#37159
+        $k[$j++] = 'ai'; //#37159
+        bwipp_gs1process(); //#37159
+        $j -= 3; //#37159
+    }
     $_.bwipp_dontdraw = true; //#37164
     $k[$j++] = $_.linear; //#37165
     $k[$j++] = $_.options; //#37165
