@@ -24,6 +24,10 @@ export const test = base.extend<{}>({
         };
 
         await use(page);
+
+        // Background preview requests can still be in a route handler when the
+        // test ends; drop the handlers instead of failing the run.
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
     },
 });
 
