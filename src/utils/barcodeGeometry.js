@@ -896,7 +896,8 @@ function buildBwipOptions(element, data) {
     // ^B7's s defaults to 0 (error detection only) when the field omits it.
     const eclevel = element.securityLevel ?? 0;
     opts.eclevel = eclevel;
-    if (element.rows > 0) opts.rows = element.rows;
+    // Out-of-range ^B7 row counts fall back to automatic sizing.
+    if (element.rows >= 3 && element.rows <= 90) opts.rows = element.rows;
     // ^B7's t=Y is the truncated ("compact") variant: no right row indicator and a
     // one-module stop bar, which bwip exposes as its own bcid.
     if (element.truncate) opts.bcid = 'pdf417compact';
@@ -914,13 +915,13 @@ function buildBwipOptions(element, data) {
     const total = opts.text.length / 4 + 1 + 2 ** (eclevel + 1);
     if (element.columns > 0) {
       opts.columns = element.columns;
-    } else if (element.rows > 0) {
+    } else if (opts.rows > 0) {
       // With r set and c auto, Zebra ignores the aspect rule below and picks the
       // narrowest symbol whose codewords still fit in r rows, then pads the stack
       // out to exactly r rows. A row count too small for the data at every column
       // count prints nothing; ask for an out-of-range c so the encode fails into
       // the placeholder rather than quietly auto-sizing.
-      const cols = pdf417ColumnsForRows(total, element.rows);
+      const cols = pdf417ColumnsForRows(total, opts.rows);
       opts.columns = cols > 0 ? cols : 31;
     } else {
       // Mirror Zebra's auto-column sizing so the canvas width matches Labelary.

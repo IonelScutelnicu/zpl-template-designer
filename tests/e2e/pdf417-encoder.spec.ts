@@ -137,6 +137,34 @@ test.describe('PDF417 high-level encoding', () => {
         expect(geom).toEqual({ kind: 'matrix', cols: 222, rows: 30 });  // 9 data columns
     });
 
+    test('out-of-range ^B7 rows use auto sizing while valid overflowing rectangles stay blank', async ({ page }) => {
+        const geometry = await page.evaluate(async () => {
+            const { ZPLParser } = await import('/src/services/ZPLParser.js');
+            const { getBarcodeGeometry } = await import('/src/utils/barcodeGeometry.js');
+            const data = 'Technologies Corporation strivestobetheexpert supplier of innovative solutions '
+                + 'to speciality demand labelingandticketing problems of business and government-123.';
+            const at = (columns: number, rows: number) => {
+                const { elements } = new ZPLParser().parse(
+                    `^XA^FO40,80^BY2^B7N,4,3,${columns},${rows},N^FD${data}^FS^XZ`);
+                return getBarcodeGeometry(elements[0]);
+            };
+            return {
+                auto: at(5, 0),
+                invalid: [1, 2, 91].map(rows => at(5, rows)),
+                autoColumns: at(0, 0),
+                invalidAutoColumns: [1, 2, 91].map(rows => at(0, rows)),
+                overflow: [3, 8, 12].map(rows => at(5, rows)),
+                maximum: at(5, 90),
+            };
+        });
+
+        expect(geometry.auto).toMatchObject({ kind: 'matrix', cols: 154, rows: 20 });
+        for (const actual of geometry.invalid) expect(actual).toEqual(geometry.auto);
+        for (const actual of geometry.invalidAutoColumns) expect(actual).toEqual(geometry.autoColumns);
+        expect(geometry.overflow).toEqual([{ kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }]);
+        expect(geometry.maximum).toMatchObject({ kind: 'matrix', cols: 154, rows: 90 });
+    });
+
     test('^B7 field data drops the line breaks the printer ignores', async ({ page }) => {
         // A ^FD whose data starts on the next line is the common way to write a long
         // payload; the printer treats that break as a stream terminator, not as data.
