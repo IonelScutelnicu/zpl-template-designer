@@ -8,7 +8,7 @@ import { maxicodeGeometry, maxicodeSize, maxicodeScmText } from '../barcodes/max
 import { getTlc39Geometry } from '../barcodes/tlc39Geometry.js';
 import { DATABAR_BCID, DATABAR_TYPES, DATABAR_TYPE_NUM, DATABAR_TYPE_BY_NUM, databarBwipText, expandStackedDatabar, expandDatabarComposite } from '../barcodes/databarGeometry.js';
 import { code128RawText, encodeCode128, encodeCode128Auto, uccCaseDigits, uccEanData } from '../barcodes/code128Encoder.js';
-import { pdf417RawText } from '../barcodes/pdf417Encoder.js';
+import { pdf417RawText, microPdf417RawText } from '../barcodes/pdf417Encoder.js';
 import { zplAztecHighLevelBits } from '../barcodes/aztecZplEncoder.js';
 import { resolvePlaceholders } from './placeholders.js';
 import { qrMaskPenalty } from './qrMaskPenalty.js';
@@ -928,6 +928,8 @@ function buildBwipOptions(element, data) {
       opts.columns = pdf417PreferredColumns(total);
     }
   } else if (symbology === 'MICROPDF417') {
+    opts.raw = true;
+    opts.text = microPdf417RawText(opts.text);
     // ^BF's mode fixes the rows×cols variant; request the matching bwip version so
     // the canvas mirrors Labelary (including encode failure when data overflows it).
     opts.version = microPdf417Version(element.microPdfMode || 0);

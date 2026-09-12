@@ -131,6 +131,19 @@ export function pdf417RawText(str) {
   return pdf417Codewords(str).map((cw) => `^${String(cw).padStart(3, '0')}`).join('');
 }
 
+export function microPdf417RawText(str) {
+  const cws = [];
+  // ^BF shares ^B7's compaction, but always compacts an all-digit field numerically
+  // and requires an explicit initial text latch (MicroPDF417 starts in byte mode).
+  if (/^[0-9]+$/.test(str)) {
+    encodeNumeric(str, cws);
+  } else {
+    cws.push(...pdf417Codewords(str));
+    if (cws[0] < 900 || cws[0] === BYTE_SHIFT) cws.unshift(TEXT_LATCH);
+  }
+  return cws.map((cw) => `^${String(cw).padStart(3, '0')}`).join('');
+}
+
 function digitRun(s, i) {
   let j = i;
   while (j < s.length && isDigit(s[j])) j++;

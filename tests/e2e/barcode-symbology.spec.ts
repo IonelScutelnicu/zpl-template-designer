@@ -2296,15 +2296,18 @@ test.describe('Barcode symbology', () => {
         const r = await page.evaluate(async () => {
             const geo = await import('/src/utils/barcodeGeometry.js');
             const { QRCodeElement } = await import('/src/elements/QRCodeElement.js');
+            const { default: bwip } = await import('/src/vendor/bwip-js.mjs');
             // mode 0 = 1 data column × 11 rows (the narrowest, lowest-capacity variant).
             const make = (data: string) =>
                 new QRCodeElement(10, 10, data, 2, 5, 'Q', false, 'MICROPDF417', 4, 200, 2, 4, 5, 0, 'auto', 0, 0, false, 0);
             const kind = (data: string) => (geo.getBarcodeGeometry(make(data)) as any).kind;
-            return { sevenDigits: kind('1234567'), alpha: kind('ABCDE') };
+            const vendor = bwip.raw({ bcid: 'micropdf417', text: '1234567', version: '11x1' })[0];
+            return { sevenDigits: kind('1234567'), alpha: kind('ABCDE'), vendorPixels: vendor.pixs.length };
         });
         // Numeric compaction packs 7 digits into the 1-column variant; text would overflow.
         expect(r.sevenDigits).toBe('matrix');
         expect(r.alpha).toBe('matrix');
+        expect(r.vendorPixels).toBeGreaterThan(0);
     });
 
     // ============== PARSER ROUND-TRIP ==============
