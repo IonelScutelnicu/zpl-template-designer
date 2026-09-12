@@ -605,7 +605,7 @@ export class InteractionHandler {
 
     const minX = this.dragGroup.reduce((min, m) => Math.max(min, this.minOriginX(m.el) - m.dx), -Infinity);
     const maxX = this.dragGroup.reduce((max, m) => Math.min(max, this.maxOriginX(m.el) - m.dx), Infinity);
-    const minY = -gb.minDy + this.minOriginY();
+    const minY = this.dragGroup.reduce((min, m) => Math.max(min, this.minOriginY(m.el) - m.dy), -Infinity);
     const maxY = labelH - 1 - gb.maxDy;
 
     newX = Math.max(minX, Math.min(newX, maxX));
@@ -793,8 +793,8 @@ export class InteractionHandler {
           newX = this.minOriginX(this.dragElement);
           newWidth = (this.resizeStartX + this.resizeStartWidth) - newX;
         }
-        if (this.resizeHandle.includes('t') && newY < this.minOriginY()) {
-          newY = this.minOriginY();
+        if (this.resizeHandle.includes('t') && newY < this.minOriginY(this.dragElement)) {
+          newY = this.minOriginY(this.dragElement);
           newHeight = (this.resizeStartY + this.resizeStartHeight) - newY;
         }
 
@@ -919,7 +919,7 @@ export class InteractionHandler {
           // ink edge means the stored origin moves to compensate.
           const inkOffset = this.dragElement.getBounds();
           this.dragElement.x = Math.max(this.minOriginX(this.dragElement), Math.round(newX - (inkOffset.x - this.dragElement.x)));
-          this.dragElement.y = Math.max(this.minOriginY(), Math.round(newY - (inkOffset.y - this.dragElement.y)));
+          this.dragElement.y = Math.max(this.minOriginY(this.dragElement), Math.round(newY - (inkOffset.y - this.dragElement.y)));
         } else if (this.dragElement.type === 'LINE') {
           if (this.dragElement.orientation === 'H') {
             this.dragElement.width = Math.round(newWidth);
@@ -1029,7 +1029,7 @@ export class InteractionHandler {
         const labelH = this.labelSettings.height * this.labelSettings.dpmm;
 
         newX = Math.max(this.minOriginX(this.dragElement), Math.min(newX, this.maxOriginX(this.dragElement)));
-        newY = Math.max(this.minOriginY(), Math.min(newY, labelH - 1));
+        newY = Math.max(this.minOriginY(this.dragElement), Math.min(newY, labelH - 1));
 
         // Round to nearest dot
         this.dragElement.x = Math.round(newX);
@@ -1342,9 +1342,9 @@ export class InteractionHandler {
     // coordinates cannot be negative and an on-label origin keeps the
     // element reachable. A negative ^LT raises that floor — see minOriginY.
     const labelH = this.labelSettings.height * this.labelSettings.dpmm;
-    let minY = Infinity, maxY = -Infinity;
+    let minDeltaY = -Infinity, maxY = -Infinity;
     for (const el of movable) {
-      minY = Math.min(minY, el.y);
+      minDeltaY = Math.max(minDeltaY, this.minOriginY(el) - el.y);
       maxY = Math.max(maxY, el.y);
     }
     const movingX = dx !== 0;
@@ -1353,8 +1353,7 @@ export class InteractionHandler {
       const maxDelta = movable.reduce((max, el) => Math.min(max, this.maxOriginX(el) - el.x - this.leftPinShift(el)), Infinity);
       dx = Math.max(minDelta, Math.min(dx, maxDelta));
     }
-    const floorY = this.minOriginY();
-    if (minY + dy < floorY) dy = floorY - minY;
+    if (dy < minDeltaY) dy = minDeltaY;
     if (maxY + dy > labelH - 1) dy = labelH - 1 - maxY;
 
     if (dx === 0 && dy === 0) {
@@ -1362,9 +1361,9 @@ export class InteractionHandler {
       return;
     }
 
+    this.startKeyboardMove(movable);
     movable.forEach(el => { el.x += dx + (movingX ? this.leftPinShift(el) : 0); el.y += dy; });
     e.preventDefault();
-    this.startKeyboardMove(movable);
     if (movable.length > 1 && this.callbacks.onElementsMoved) {
       this.callbacks.onElementsMoved(movable);
     } else {
@@ -1484,9 +1483,9 @@ export class InteractionHandler {
    * field's effective origin above the top edge, where the printer pins it at 0 rather
    * than shifting it off — see CanvasRenderer.pinnedLabelTop.
    */
-  minOriginY() {
+  minOriginY(element) {
     const { homeY = 0, labelTop = 0 } = this.labelSettings || {};
-    return Math.max(0, -(homeY + labelTop));
+    return Math.max(0, -(homeY + labelTop)) - this.renderer.labelTopAnchorOffset(element, this.labelSettings);
   }
 
   minOriginX(element) {
@@ -1510,8 +1509,7 @@ export class InteractionHandler {
 
   /** Dots the top pin pushed this element down by — 0 when it is not pinned. */
   topPinShift(element) {
-    const { homeY = 0, labelTop = 0 } = this.labelSettings || {};
-    return Math.max(0, -(element.y + homeY + labelTop));
+    return this.renderer.pinnedLabelTop(element, this.labelSettings) - (this.labelSettings?.labelTop || 0);
   }
 
   /**

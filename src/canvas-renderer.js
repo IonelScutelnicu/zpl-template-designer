@@ -298,13 +298,20 @@ export class CanvasRenderer {
     this.ctx.restore();
   }
 
-  /**
-   * Labelary pins a field's effective origin at the top edge: a negative ^LT shifts a
-   * field up only until its origin reaches y=0, per field, and ink above the origin is
-   * then clipped by the bitmap. Measured against the API, which the ^LT docs do not cover.
-   */
-  pinnedLabelTop(elementY) {
-    return Math.max(this.labelTop, -(elementY + this.homeY));
+  labelTopAnchorOffset(element, labelSettings = this.labelSettings) {
+    // A bottom-up typeset barcode extends above its anchor; only the anchor
+    // is pinned, otherwise an imported negative top would move back on-label.
+    if (element.type !== 'BARCODE' || element.orientation !== 'B') return 0;
+    return emittedOriginOffset(element, labelSettings, {
+      previewData: labelSettings?.previewData
+    }).dy;
+  }
+
+  /** Labelary pins the origin before clipping ink that extends above it. */
+  pinnedLabelTop(element, labelSettings = this.labelSettings) {
+    const homeY = labelSettings?.homeY ?? this.homeY;
+    const labelTop = labelSettings?.labelTop ?? this.labelTop;
+    return Math.max(labelTop, -(element.y + homeY + this.labelTopAnchorOffset(element, labelSettings)));
   }
 
   labelShiftAnchorOffset(element, labelSettings = this.labelSettings) {
@@ -338,7 +345,7 @@ export class CanvasRenderer {
       scale: this.scale,
       homeX: this.horizontalOffset(element, labelSettings),
       homeY: this.homeY,
-      labelTop: this.pinnedLabelTop(element.y),
+      labelTop: this.pinnedLabelTop(element, labelSettings),
       transparentBackground: this.transparentBackground
     };
 
@@ -436,7 +443,7 @@ export class CanvasRenderer {
       // resize handles are hit-tested against these same measured bounds.
       const bounds = this.measureTextBounds(element, labelSettings);
       x = (bounds.x + this.horizontalOffset(element, labelSettings)) * this.scale;
-      y = (bounds.y + this.homeY + this.pinnedLabelTop(element.y)) * this.scale;
+      y = (bounds.y + this.homeY + this.pinnedLabelTop(element, labelSettings)) * this.scale;
       width = bounds.width * this.scale;
       height = bounds.height * this.scale;
     } else if (element.type === 'FIELDBLOCK' && labelSettings) {
@@ -445,7 +452,7 @@ export class CanvasRenderer {
       // actually draws.
       const extents = fieldBlockExtents(element, labelSettings, this.scale);
       x = (element.x + this.horizontalOffset(element, labelSettings)) * this.scale;
-      y = (element.y + this.homeY + this.pinnedLabelTop(element.y)) * this.scale;
+      y = (element.y + this.homeY + this.pinnedLabelTop(element, labelSettings)) * this.scale;
       width = extents.width;
       height = extents.height;
     } else {
@@ -454,7 +461,7 @@ export class CanvasRenderer {
       // placeholder name rather than to the symbol actually drawn.
       const bounds = element.getBounds(labelSettings?.dpmm, labelSettings?.previewData);
       x = (bounds.x + this.horizontalOffset(element, labelSettings)) * this.scale;
-      y = (bounds.y + this.homeY + this.pinnedLabelTop(element.y)) * this.scale;
+      y = (bounds.y + this.homeY + this.pinnedLabelTop(element, labelSettings)) * this.scale;
       width = bounds.width * this.scale;
       height = bounds.height * this.scale;
     }

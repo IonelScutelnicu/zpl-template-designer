@@ -496,12 +496,19 @@ export function fieldOriginCommand(element, defaults, measureInput) {
 
 /**
  * Per-family floor for normalized top-left coordinates. Graphics clamp both
- * axes, linear barcodes clamp y, and text clips without clamping. QR clamps
+ * axes, linear barcodes clamp their height axis (N: y, B: x), and text clips
+ * without clamping. QR clamps
  * before its version-dependent ^FT lift and 10-dot ^FO bias.
  */
 function fieldOriginFloor(data) {
   if (TEXT_TYPES.has(data.type) || data.type === 'GRAPHICSYMBOL') return null;
-  if (data.type === 'BARCODE') return { y: 0 };
+  if (data.type === 'BARCODE') {
+    switch (data.orientation || 'N') {
+      case 'N': return { y: 0 };
+      case 'B': return { x: 0 };
+      default: return null;
+    }
+  }
   if (data.type === 'QRCODE') {
     if ((data.symbology || 'QR') === 'DATAMATRIX') return { y: 0 };
     const mag = Number(data.magnification) || 5;
