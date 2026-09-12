@@ -6,7 +6,7 @@
 
 import { BUILTIN_FONTS, ZPL_FONTS, DEFAULT_FONT_ID } from '../config/constants.js';
 import { customFontFamily, exceedsApiPreview } from '../utils/customFonts.js';
-import { escapeHtml } from '../utils/dom-helpers.js';
+import { escapeHtml, focusSelectedOption } from '../utils/dom-helpers.js';
 import { ensureCustomFontLoaded, ensureFontLoaded } from '../utils/fontLoader.js';
 
 const SPECIMEN_TEXT = 'ABC 123';
@@ -242,6 +242,7 @@ export function attachFontPicker(root) {
     trigger.setAttribute('aria-expanded', String(open));
     picker.querySelector('.font-picker-chevron')?.classList.toggle('rotate-180', open);
     window[open ? 'addEventListener' : 'removeEventListener']('scroll', onScroll, true);
+    if (open) focusSelectedOption(menu);
   });
 
   menu.querySelectorAll('.font-picker-option').forEach(option => {

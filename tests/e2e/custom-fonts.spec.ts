@@ -521,6 +521,15 @@ test.describe('Custom fonts', () => {
     }
   });
 
+  test('focuses the selected option when the font picker opens', async ({ page }) => {
+    await page.goto('/?e2e=1');
+    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await page.locator('#font-picker .font-picker-trigger').click();
+
+    const focused = page.locator('[data-menu-for="font-id"] .font-picker-option:focus');
+    await expect(focused).toHaveAttribute('aria-selected', 'true');
+  });
+
   test('an imported ^CW collision overrides one resident row and removal restores it', async ({ page }) => {
     const zplOutput = new ZPLOutput(page);
     await page.goto('/?e2e=1');

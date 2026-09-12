@@ -8,7 +8,7 @@ import { getQRCodeSymbology } from '../barcodes/QRCodeSymbologies.js';
 import { hasEnvelopeCommand, anchorToggleHtml, ANCHOR_TOGGLE_HOST_ID, fieldHexToggleState } from './PropertiesPanelRenderer.js';
 import { PlaceholderAutocomplete } from './PlaceholderAutocomplete.js';
 import { PlaceholderInsertMenu } from './PlaceholderInsertMenu.js';
-import { autoGrowTextarea } from '../utils/dom-helpers.js';
+import { autoGrowTextarea, focusSelectedOption } from '../utils/dom-helpers.js';
 import { attachFontPicker, ensureSpecimenFaces } from './FontPicker.js';
 import { clampNumber } from '../utils/geometry.js';
 import { clampCharGap, normalizePrintDirection } from '../utils/fieldParameter.js';
@@ -299,6 +299,7 @@ export class PropertyListenersManager {
       };
       document.addEventListener("click", this._symbologyOutsideClose, true);
       document.addEventListener("keydown", this._symbologyOutsideClose, true);
+      focusSelectedOption(menu);
     };
 
     trigger.addEventListener("click", () => {

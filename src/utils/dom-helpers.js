@@ -47,3 +47,16 @@ export function autoGrowTextarea(el) {
 export function formatDate(iso) {
   return new Date(iso).toLocaleString();
 }
+
+/**
+ * Move focus to a listbox's selected option when its menu opens, so the keyboard
+ * starts on the active value instead of the top of the list. preventScroll keeps
+ * the scroll to the list itself (`nearest`) rather than whatever ancestor the
+ * browser would otherwise yank into view.
+ */
+export function focusSelectedOption(menu) {
+  const selected = menu?.querySelector('[role="option"][aria-selected="true"]');
+  if (!selected) return;
+  selected.focus({ preventScroll: true });
+  selected.scrollIntoView({ block: 'nearest' });
+}
