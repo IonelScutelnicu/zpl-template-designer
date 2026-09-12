@@ -171,6 +171,77 @@ test.describe('^FP field parameter', () => {
         expect(result).toEqual({ N: true, R: true, I: true, B: true });
     });
 
+    test('a vertical run bounds its own ink at every rotation', async ({ page }) => {
+        // A space steps only its own advance (12 dots here against an 18-dot cell), so
+        // the box has to walk the stack rather than multiply by its length. Font A,
+        // because its cell has no ascender pad — the box tracks the cell, and the pad
+        // that fonts E and P-V carry offsets it in every direction, ^FP or not.
+        const result = await page.evaluate(async () => {
+            const [{ CanvasRenderer }, { SerializationService }] = await Promise.all([
+                import('/src/canvas-renderer.js'),
+                import('/src/services/SerializationService.js'),
+            ]);
+            const cv = document.createElement('canvas');
+            cv.width = 800;
+            cv.height = 800;
+            const renderer = new CanvasRenderer(cv);
+            renderer.scale = 1;
+            renderer.homeX = 0;
+            renderer.homeY = 0;
+            renderer.labelTop = 0;
+            const labelSettings = { fontId: 'A', defaultFontHeight: 18, dpmm: 8 };
+            const ser = new SerializationService();
+            const out = {};
+            for (const orientation of ['N', 'R', 'I', 'B']) {
+                const el = ser.createElementFromData({
+                    type: 'TEXT', x: 400, y: 300, content: 'A B', fontSize: 18,
+                    fontWidth: 10, fontId: 'A', orientation, printDirection: 'V', charGap: 0,
+                });
+                const b = renderer.measureTextBounds(el, labelSettings);
+                const ctx = cv.getContext('2d');
+                ctx.clearRect(0, 0, 800, 800);
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(0, 0, 800, 800);
+                renderer.renderers.TEXT.render(ctx, cv, el, labelSettings, { scale: 1, homeX: 0, homeY: 0, labelTop: 0 });
+                const d = ctx.getImageData(0, 0, 800, 800).data;
+                let x0 = 800, y0 = 800, x1 = -1, y1 = -1;
+                for (let y = 0; y < 800; y++) {
+                    for (let x = 0; x < 800; x++) {
+                        if (d[(y * 800 + x) * 4] < 128) {
+                            if (x < x0) x0 = x;
+                            if (x > x1) x1 = x;
+                            if (y < y0) y0 = y;
+                            if (y > y1) y1 = y;
+                        }
+                    }
+                }
+                out[orientation] = x0 >= b.x - 2 && x1 <= b.x + b.width + 2
+                    && y0 >= b.y - 2 && y1 <= b.y + b.height + 2;
+            }
+            return out;
+        });
+        expect(result).toEqual({ N: true, R: true, I: true, B: true });
+    });
+
+    test('a vertical stack steps the vertical cell, and a space steps its own advance', async ({ page }) => {
+        // Measured on Labelary: font V pitches 67 per glyph (not its 80-dot magStep,
+        // which stays the rotation pivot) and a space steps 20.
+        const stack = await page.evaluate(async () => {
+            const [{ layoutVerticalOffsets }, { resolveFontMetrics, resolveFontCellHeight, resolveVerticalCellHeight }] = await Promise.all([
+                import('/src/utils/fieldParameter.js'),
+                import('/src/utils/fontMetrics.js'),
+            ]);
+            const metrics = resolveFontMetrics({ fontId: 'V', fontSize: 80, fontWidth: 71 }, { fontId: 'V', customFonts: [] }, 1);
+            const vCell = resolveVerticalCellHeight(metrics);
+            return {
+                vCell,
+                pivotCell: resolveFontCellHeight(metrics),
+                offsets: layoutVerticalOffsets(['A', ' ', 'B'], [30, 20, 30], vCell).offsets,
+            };
+        });
+        expect(stack).toEqual({ vCell: 67, pivotCell: 80, offsets: [0, 67, 87] });
+    });
+
     test('centering a reversed run centres the glyphs, not the origin', async ({ page }) => {
         const offset = await page.evaluate(async () => {
             const [{ CanvasRenderer }, { SerializationService }, alignment] = await Promise.all([

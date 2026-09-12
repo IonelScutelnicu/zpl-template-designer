@@ -1,11 +1,11 @@
 // Text Renderer
 // Renders TEXT elements on canvas
 
-import { resolveFontMetrics, resolveBaselinePlacement, resolveFontCellHeight, resolveReverseCellWidth, measureStyledText, drawStyledText } from '../utils/fontMetrics.js';
+import { resolveFontMetrics, resolveBaselinePlacement, resolveFontCellHeight, resolveVerticalCellHeight, resolveReverseCellWidth, measureStyledText, drawStyledText } from '../utils/fontMetrics.js';
 import { drawWithReverse } from './reverseOverlay.js';
 import { resolvePlaceholders } from '../utils/placeholders.js';
 import { collapseLineBreaks } from '../utils/zplFieldData.js';
-import { effectiveCharGap, layoutCharOffsets, normalizePrintDirection, runLeadOffset, segmentForDirection } from '../utils/fieldParameter.js';
+import { effectiveCharGap, layoutCharOffsets, layoutVerticalOffsets, normalizePrintDirection, runLeadOffset, segmentForDirection } from '../utils/fieldParameter.js';
 
 /**
  * Renderer for TEXT elements
@@ -72,15 +72,29 @@ export class TextRenderer {
     const cellHeight = resolveFontCellHeight(fontMetrics) * scale;
 
     const fontXOffset = fontWidth * (fontConfig.xOffset || 0);
+    const baseY = fillY + translateNudge;
 
-    // ^FPV stacks upright glyphs one FONT CELL apart along the glyph-down axis. ^FO
-    // anchors the run's top-left, so the rotations whose glyph-down axis runs toward
-    // negative label coordinates (R and I) put the FIRST character at the far end —
-    // which is why the R/I pivot stays one cell even for a multi-cell stack.
-    const vReversed = element.orientation === 'R' || element.orientation === 'I';
-    const vStackOffset = (index) => (vReversed ? (index - (chars.length - 1)) * cellHeight : index * cellHeight);
-    // Glyph-down extent of the whole field, for the ^FR box.
-    const downExtent = direction === 'V' ? Math.max(1, chars.length) * cellHeight : cellHeight;
+    // ^FPV stacks upright glyphs down the glyph-down axis, one VERTICAL cell each
+    // (which is not the rotation cell for fonts P-V) except a space, which steps its
+    // own advance. The advances are measured pre-scaleX, but the glyph-down axis is
+    // never squeezed by it, so they scale up to meet the cell.
+    const vStack = direction === 'V'
+      ? layoutVerticalOffsets(chars, advances.map(advance => advance * scaleX), resolveVerticalCellHeight(fontMetrics) * scale)
+      : null;
+    // ^FO anchors the run's top-left box corner, so the rotations whose glyph-down
+    // axis runs toward negative label coordinates pivot on the stack rather than on
+    // one cell: measured on Labelary, I pivots on the stack's full extent and R on
+    // the LAST glyph's baseline, which leaves R's ink flush with the origin.
+    const glyphDownPivot = !vStack || !chars.length
+      ? cellHeight
+      : element.orientation === 'I'
+        ? vStack.extent
+        : element.orientation === 'R'
+          ? vStack.offsets[chars.length - 1] + baseY
+          : cellHeight;
+    // Glyph-down extent of the whole field, for the ^FR box. Empty data still
+    // reverses one cell, as it did before ^FP existed.
+    const downExtent = vStack ? Math.max(cellHeight, vStack.extent) : cellHeight;
 
     const drawTransformedText = (context, color) => {
       context.save();
@@ -91,11 +105,11 @@ export class TextRenderer {
       context.wordSpacing = `${wordSpacingPx}px`;
 
       if (element.orientation === 'R') {
-        context.translate(x + cellHeight, y);
+        context.translate(x + glyphDownPivot, y);
         context.rotate(Math.PI / 2);
         context.scale(scaleX, 1);
       } else if (element.orientation === 'I') {
-        context.translate(x + readingPivot, y + cellHeight);
+        context.translate(x + readingPivot, y + glyphDownPivot);
         context.rotate(Math.PI);
         context.scale(scaleX, 1);
       } else if (element.orientation === 'B') {
@@ -111,9 +125,8 @@ export class TextRenderer {
       // with the rotated text. fillText x is scaled by scaleX, so divide the
       // horizontal nudge to keep it exactly fontXOffset px along the advance.
       const baseX = fontXOffset / scaleX;
-      const baseY = fillY + translateNudge;
-      if (direction === 'V') {
-        chars.forEach((ch, index) => drawStyledText(context, ch, baseX, baseY + vStackOffset(index), fontConfig, fontSize));
+      if (vStack) {
+        chars.forEach((ch, index) => drawStyledText(context, ch, baseX, baseY + vStack.offsets[index], fontConfig, fontSize));
       } else if (layout) {
         chars.forEach((ch, index) => drawStyledText(context, ch, baseX + layout.offsets[index], baseY, fontConfig, fontSize));
       } else {

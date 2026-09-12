@@ -664,6 +664,10 @@ export const ZPL_FONTS = {
   // magnification. Both line pitches then work out to exactly one cell per line —
   // ^FB steps a ratio of the cap ink, ^TB a ratio of the em, hence the capRatio in
   // the second. capPad is the ascender space above the cap ink, for ^FT anchoring.
+  // vStep is the ^FPV stack pitch, which for these seven fonts alone is NOT magStep:
+  // measured on Labelary, P..V pitch 17/24/30/34/40/50/67 per magnification while
+  // their rotation pivot stays magStep. Fonts A-H and 0 pitch their magStep, so they
+  // carry no vStep. See resolveVerticalCellHeight().
   'P': {
     family: CG_TRIUMVIRATE_FAMILY,
     weight: 'bold',
@@ -674,7 +678,7 @@ export const ZPL_FONTS = {
     capRatio: CG_TRIUMVIRATE_CAP_RATIO,
     lineHeightRatio: 20 / 12,
     textBlockLineHeightRatio: (20 * CG_TRIUMVIRATE_CAP_RATIO) / 12,
-    bitmap: { magStep: 20, magWidthStep: 18, capStep: 12, advStep: 16.15, maxMag: 10, capPad: 3 }
+    bitmap: { magStep: 20, magWidthStep: 18, capStep: 12, advStep: 16.15, maxMag: 10, capPad: 3, vStep: 17 }
   },
   'Q': {
     family: CG_TRIUMVIRATE_FAMILY,
@@ -686,7 +690,7 @@ export const ZPL_FONTS = {
     capRatio: CG_TRIUMVIRATE_CAP_RATIO,
     lineHeightRatio: 28 / 17,
     textBlockLineHeightRatio: (28 * CG_TRIUMVIRATE_CAP_RATIO) / 17,
-    bitmap: { magStep: 28, magWidthStep: 24, capStep: 17, advStep: 22.71, maxMag: 10, capPad: 4 }
+    bitmap: { magStep: 28, magWidthStep: 24, capStep: 17, advStep: 22.71, maxMag: 10, capPad: 4, vStep: 24 }
   },
   'R': {
     family: CG_TRIUMVIRATE_FAMILY,
@@ -698,7 +702,7 @@ export const ZPL_FONTS = {
     capRatio: CG_TRIUMVIRATE_CAP_RATIO,
     lineHeightRatio: 35 / 22.6,
     textBlockLineHeightRatio: (35 * CG_TRIUMVIRATE_CAP_RATIO) / 22.6,
-    bitmap: { magStep: 35, magWidthStep: 31, capStep: 22.6, advStep: 29.34, maxMag: 10, capPad: 4 }
+    bitmap: { magStep: 35, magWidthStep: 31, capStep: 22.6, advStep: 29.34, maxMag: 10, capPad: 4, vStep: 30 }
   },
   'S': {
     family: CG_TRIUMVIRATE_FAMILY,
@@ -710,7 +714,7 @@ export const ZPL_FONTS = {
     capRatio: CG_TRIUMVIRATE_CAP_RATIO,
     lineHeightRatio: 40 / 25.5,
     textBlockLineHeightRatio: (40 * CG_TRIUMVIRATE_CAP_RATIO) / 25.5,
-    bitmap: { magStep: 40, magWidthStep: 35, capStep: 25.5, advStep: 33.39, maxMag: 10, capPad: 5 }
+    bitmap: { magStep: 40, magWidthStep: 35, capStep: 25.5, advStep: 33.39, maxMag: 10, capPad: 5, vStep: 34 }
   },
   'T': {
     family: CG_TRIUMVIRATE_FAMILY,
@@ -722,7 +726,7 @@ export const ZPL_FONTS = {
     capRatio: CG_TRIUMVIRATE_CAP_RATIO,
     lineHeightRatio: 48 / 31,
     textBlockLineHeightRatio: (48 * CG_TRIUMVIRATE_CAP_RATIO) / 31,
-    bitmap: { magStep: 48, magWidthStep: 42, capStep: 31, advStep: 39.49, maxMag: 10, capPad: 5 }
+    bitmap: { magStep: 48, magWidthStep: 42, capStep: 31, advStep: 39.49, maxMag: 10, capPad: 5, vStep: 40 }
   },
   'U': {
     family: CG_TRIUMVIRATE_FAMILY,
@@ -734,7 +738,7 @@ export const ZPL_FONTS = {
     capRatio: CG_TRIUMVIRATE_CAP_RATIO,
     lineHeightRatio: 59 / 38,
     textBlockLineHeightRatio: (59 * CG_TRIUMVIRATE_CAP_RATIO) / 38,
-    bitmap: { magStep: 59, magWidthStep: 53, capStep: 38, advStep: 50.08, maxMag: 10, capPad: 6 }
+    bitmap: { magStep: 59, magWidthStep: 53, capStep: 38, advStep: 50.08, maxMag: 10, capPad: 6, vStep: 50 }
   },
   'V': {
     family: CG_TRIUMVIRATE_FAMILY,
@@ -746,7 +750,7 @@ export const ZPL_FONTS = {
     capRatio: CG_TRIUMVIRATE_CAP_RATIO,
     lineHeightRatio: 80 / 51.4,
     textBlockLineHeightRatio: (80 * CG_TRIUMVIRATE_CAP_RATIO) / 51.4,
-    bitmap: { magStep: 80, magWidthStep: 71, capStep: 51.4, advStep: 66.65, maxMag: 10, capPad: 10 }
+    bitmap: { magStep: 80, magWidthStep: 71, capStep: 51.4, advStep: 66.65, maxMag: 10, capPad: 10, vStep: 67 }
   },
   // Default fallback
   'default': {

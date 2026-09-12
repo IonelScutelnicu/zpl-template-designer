@@ -2,15 +2,17 @@
 //
 // Layout, measured against Labelary (see docs/adr.md):
 //   H  x_i = origin + i*(advance + gap)   gap sits BETWEEN characters
-//   V  glyphs stay upright, stacked one FONT CELL apart; the gap is IGNORED
+//   V  glyphs stay upright, stacked one VERTICAL CELL apart, except a SPACE, which
+//      steps only its own advance; the gap is IGNORED
 //   R  x_i = origin - i*advance - (i+1)*gap   gap sits BEFORE every character,
 //      including the first, so the run also starts one gap left of the origin
 //
 // The direction applies in the field's own rotated frame — H and R run along the
 // reading axis, V along the glyph-down axis — and ^FO anchors the resulting run's
 // top-left, not its first character. ^FP is field-scoped, resets at ^FS, and has no
-// effect on barcodes. The cell pitch is resolveFontCellHeight(), NOT snappedHeight,
-// which for a bitmap font is only the cap ink.
+// effect on barcodes. The cell pitch is resolveVerticalCellHeight(), NOT
+// snappedHeight (which for a bitmap font is only the cap ink) and not
+// resolveFontCellHeight() either — fonts P-V stack tighter than they pivot.
 
 /** Zebra documents the gap as 0 to 9999 dots. */
 export const FP_MAX_CHAR_GAP = 9999;
@@ -118,6 +120,32 @@ export function layoutCharOffsets(advances, direction, gap = 0, cellWidth = 0) {
     walked += advances[i];
   }
   return { offsets, min, max };
+}
+
+/**
+ * Prefix offsets of a ^FPV stack along the glyph-down axis, plus the stack's total
+ * extent. Every glyph steps one vertical cell — measured on Labelary, '.', '-', ','
+ * and "'" all step a full cell despite their ink — but a SPACE steps only its own
+ * advance: ^AAN,18 steps 18 per glyph and 12 per space, ^A0N,40 steps 40 and 12,
+ * ^AVN,80 steps 67 and 20, and two spaces step exactly twice one.
+ *
+ * `advances` must already be in the same unit as `vCell`. The glyph-down axis is not
+ * squeezed by the font's scaleX the way the reading axis is, so callers pass
+ * advance * scaleX here — unlike the offsets from layoutCharOffsets.
+ *
+ * @param {string[]} chars Result from segmentForDirection
+ * @param {number[]} advances Natural advance of each character, scaled to vCell's unit
+ * @param {number} vCell resolveVerticalCellHeight, in the same unit
+ * @returns {{offsets: number[], extent: number}} `extent` is 0 for empty text
+ */
+export function layoutVerticalOffsets(chars, advances, vCell) {
+  const offsets = [];
+  let walked = 0;
+  for (let i = 0; i < chars.length; i += 1) {
+    offsets.push(walked);
+    walked += chars[i].trim() === '' ? advances[i] : vCell;
+  }
+  return { offsets, extent: walked };
 }
 
 /**

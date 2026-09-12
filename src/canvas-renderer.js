@@ -2,8 +2,8 @@
 // Orchestrates rendering of all element types on HTML5 Canvas
 
 import { fieldBlockExtents, isSpatial } from './utils/geometry.js';
-import { resolveFontMetrics, resolveFontCellHeight, resolveReverseCellWidth, measureStyledText } from './utils/fontMetrics.js';
-import { effectiveCharGap, layoutCharOffsets, normalizePrintDirection, runLeadOffset, segmentForDirection } from './utils/fieldParameter.js';
+import { resolveFontMetrics, resolveFontCellHeight, resolveVerticalCellHeight, resolveReverseCellWidth, measureStyledText } from './utils/fontMetrics.js';
+import { effectiveCharGap, layoutCharOffsets, layoutVerticalOffsets, normalizePrintDirection, runLeadOffset, segmentForDirection } from './utils/fieldParameter.js';
 import { resolvePlaceholders } from './utils/placeholders.js';
 import { collapseLineBreaks } from './utils/zplFieldData.js';
 import { emittedOriginOffset } from './utils/fieldAnchor.js';
@@ -377,10 +377,14 @@ export class CanvasRenderer {
     const m = this.ctx.measureText(text);
     const perChar = direction !== 'H' || charGap > 0;
     const chars = perChar ? segmentForDirection(text, direction) : [];
+    const advances = chars.map(ch => measureStyledText(this.ctx, ch, fontConfig, fontSize, 1));
     const layout = perChar
-      ? layoutCharOffsets(
-        chars.map(ch => measureStyledText(this.ctx, ch, fontConfig, fontSize, 1)),
-        direction, charGap, resolveReverseCellWidth(metrics) / scaleX)
+      ? layoutCharOffsets(advances, direction, charGap, resolveReverseCellWidth(metrics) / scaleX)
+      : null;
+    // The same walk TextRenderer draws, so the box bounds the real ink: one vertical
+    // cell per glyph, a space's own advance for a space.
+    const vStack = direction === 'V'
+      ? layoutVerticalOffsets(chars, advances.map(advance => advance * scaleX), resolveVerticalCellHeight(metrics))
       : null;
     const measuredWidth = layout
       ? (layout.max - layout.min) * scaleX
@@ -394,17 +398,22 @@ export class CanvasRenderer {
     // A vertical stack is as deep as its characters; a reversed run starts left of
     // the origin, so the box has to walk back with it.
     const cellHeight = resolveFontCellHeight(metrics);
-    const textH = snappedHeight + descent + (direction === 'V' ? Math.max(0, chars.length - 1) * cellHeight : 0);
+    const textH = snappedHeight + descent + (vStack && chars.length ? vStack.offsets[chars.length - 1] : 0);
     const rotated = element.orientation === 'R' || element.orientation === 'B';
     let w = textW, h = textH;
     if (rotated) { w = textH; h = textW; }
     // R and I pivot on the far edge of the font cell (see TextRenderer), so their ink
     // sits at the far end of it — this box bounds the cap ink, not the whole cell, so
     // it has to start one cell's worth of padding in from the origin. N and B pivot on
-    // the origin and the reading end, so their box starts there.
-    const cellDrop = element.orientation === 'R' || element.orientation === 'I'
-      ? Math.max(0, cellHeight - (snappedHeight + descent))
-      : 0;
+    // the origin and the reading end, so their box starts there. A ^FPV stack pivots
+    // on itself instead: I on the stack's extent, which leaves one vertical cell's
+    // padding, and R on the last glyph's baseline, which leaves none at all.
+    const pivotCell = vStack ? resolveVerticalCellHeight(metrics) : cellHeight;
+    const cellDrop = element.orientation === 'I'
+      ? Math.max(0, pivotCell - (snappedHeight + descent))
+      : element.orientation === 'R' && !vStack
+        ? Math.max(0, cellHeight - (snappedHeight + descent))
+        : 0;
     // A reversed run walks back from its origin, but only on the rotations whose
     // reading axis points along a positive label axis — see runLeadOffset.
     const lead = runLeadOffset(layout && { min: layout.min * scaleX }, element.orientation || 'N');

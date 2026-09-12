@@ -141,8 +141,10 @@ export function resolveBaselinePlacement(metrics, scale = 1) {
  * The ZPL font cell height in dots — the ^A height snapped to the printer's grid.
  * Distinct from `snappedHeight`, which for a bitmap font is the CAP ink height and
  * is smaller by the cell's descender space (font A: 14 of an 18-dot cell; font B:
- * the full 11). ^FPV steps one cell per character, verified on Labelary: ^AAN,25
- * and ^AAN,27 both pitch 27, and ^A0N,33 pitches 33.
+ * the full 11). This is the pivot a rotated field turns about, verified on Labelary
+ * for every resident font: plain ^A{f}R ink lands at [cell - capPad - capInk,
+ * cell - capPad - 1]. It is NOT the ^FPV stack pitch for fonts P-V — see
+ * resolveVerticalCellHeight().
  *
  * @param {Object} metrics Result from resolveFontMetrics
  * @returns {number} cell height in dots
@@ -154,6 +156,26 @@ export function resolveFontCellHeight(metrics) {
   if (!b.capStep || !b.magStep) return snappedHeight;
   const magnification = Math.max(1, Math.round(snappedHeight / b.capStep));
   return b.magStep * magnification;
+}
+
+/**
+ * The ^FPV stack pitch in dots — how far one character steps down the glyph-down
+ * axis. For most fonts this IS the rotation cell (^AAN,25 and ^AAN,27 both pitch 27,
+ * ^A0N,33 pitches 33), but the legacy S-300 fonts P-V stack tighter than they pivot:
+ * measured on Labelary, P/Q/R/S/T/U/V pitch 17/24/30/34/40/50/67 against magSteps of
+ * 20/28/35/40/48/59/80, scaling linearly with magnification and identical at
+ * 6/8/12/24 dpmm. Fonts A-H and 0 carry no vStep and fall back to magStep.
+ *
+ * @param {Object} metrics Result from resolveFontMetrics
+ * @returns {number} vertical cell height in dots
+ */
+export function resolveVerticalCellHeight(metrics) {
+  const { fontConfig, snappedHeight, isBitmap } = metrics;
+  if (!isBitmap) return snappedHeight;
+  const b = fontConfig.bitmap || {};
+  if (!b.capStep || !b.magStep) return snappedHeight;
+  const magnification = Math.max(1, Math.round(snappedHeight / b.capStep));
+  return (b.vStep || b.magStep) * magnification;
 }
 
 /**

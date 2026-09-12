@@ -689,6 +689,16 @@ ${regression.command}
         { name: 'reverse in font 0', zpl: '^FO500,60^A0N,60,40^FPR^FDSample Text^FS' },
         { name: 'reverse in font 0 with no width', zpl: '^FO600,60^A0N,40^FPR^FDSample Text^FS' },
         { name: 'reverse in font 0 with a gap', zpl: '^FO500,60^A0N,60,40^FPR,12^FDSample^FS' },
+        // The legacy S-300 fonts P-V stack tighter than they pivot: font V pitches 67
+        // per character against a magStep of 80, so a four-character run is 52 dots
+        // shorter than a magStep pitch would draw it.
+        { name: 'vertical in a legacy font', zpl: '^FO200,60^AVN,80,71^FPV^FDABCD^FS' },
+        // A space steps its own advance, not a cell — 12 dots against 40 here.
+        { name: 'vertical with a space', zpl: '^FO200,60^A0N,40,40^FPV^FDA B^FS' },
+        // Under V the R/I pivots come from the stack, not from one cell: I pivots on
+        // the stack's extent and R on the last glyph's baseline.
+        { name: 'vertical in a legacy font rotated (R)', zpl: '^FO200,200^APR,20,18^FPV^FDABCD^FS' },
+        { name: 'vertical in a legacy font rotated (I)', zpl: '^FO400,200^API,20,18^FPV^FDABCD^FS' },
         // Blocks draw the gap (and wrap by it); the other two directions are warned
         // about rather than drawn, so they are deliberately not asserted here. Nor is
         // the wrap BOUNDARY: Labelary lets a block's last character start up to one
