@@ -9,7 +9,8 @@ import { ElementsPanel, PropertiesPanel, ZPLOutput } from '../page-objects';
  * shows in the stack, is editable as text, and re-emits byte for byte.
  *
  * The capture contract is deliberately narrow: only commands outside
- * KNOWN_COMMANDS. The known-but-discarded no-ops (^FN/^FC/^FE/^SO) stay
+ * KNOWN_COMMANDS, plus standalone printer switches such as ^CV. The
+ * known-but-discarded no-ops (^FN/^FC/^FE/^SO) stay
  * no-ops — see zpl-parser-noop-commands.spec.ts, which guards that boundary.
  */
 
@@ -113,8 +114,8 @@ test.describe('RAW passthrough element', () => {
             // ^FW is modal and consumed (every modelled element re-emits its own
             // orientation), so a preserved field has to carry its copy or the
             // omitted ^BC orientation silently reverts to normal on re-export.
-            const { elements } = await parse(page, '^XA^FWR^FO10,10^CVY^BC,50,Y,N,N^FD123456^FS^XZ');
-            expect(elements).toEqual([{ type: 'RAW', text: '^FWR^FO10,10^CVY^BC,50,Y,N,N^FD123456^FS' }]);
+            const { elements } = await parse(page, '^XA^FWR^FO10,10^ZZY^BC,50,Y,N,N^FD123456^FS^XZ');
+            expect(elements).toEqual([{ type: 'RAW', text: '^FWR^FO10,10^ZZY^BC,50,Y,N,N^FD123456^FS' }]);
         });
 
         test('a capture with no orientation-taking command is not given ^FW', async ({ page }) => {

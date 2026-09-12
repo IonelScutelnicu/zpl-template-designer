@@ -35,6 +35,9 @@ const KNOWN_COMMANDS = new Set([
   'FV',
   // ^FW sets the default field orientation/justification for the fields after it.
   'FW',
+  // ^CV controls printer-side barcode validation; preserve the switch separately
+  // so it does not make an otherwise drawable barcode field opaque.
+  'CV',
   // ^LR reverse-prints every field after it, exactly as if each carried its own ^FR.
   'LR',
   // ^FP sets one field's print direction and inter-character gap. Field-scoped, so
@@ -163,7 +166,7 @@ const HEADER_COMMANDS = new Set([
  * Commands that belong to a field but do not open or close one: ^FO/^FT position
  * the field, ^FS ends it, and ^FW/^BY/^FX are modal or inert.
  */
-const FIELD_STRUCTURE_COMMANDS = new Set(['FO', 'FT', 'FS', 'FW', 'BY', 'FX']);
+const FIELD_STRUCTURE_COMMANDS = new Set(['FO', 'FT', 'FS', 'FW', 'BY', 'FX', 'CV']);
 
 /**
  * ^BY's module width in whole dots. Labels do write a fraction there and the printer
@@ -523,6 +526,18 @@ export class ZPLParser {
         continue;
       }
 
+      // ^CV must survive export without forcing a drawable field into RAW.
+      if (token.command === 'CV') {
+        if (state.currentGroup) {
+          // Defer extraction: an opaque group already preserves this command in
+          // its original source span, and must not emit it a second time.
+          state.currentGroup.commands.push(token);
+        } else {
+          state.elements.push({ type: 'RAW', text: state.source.slice(token.start, token.end).trimEnd() });
+        }
+        continue;
+      }
+
       // ^FO starts a new element group, and with it ends whichever one is open.
       if (token.command === 'FO') {
         this._endOpenField(state, token);
@@ -752,6 +767,12 @@ export class ZPLParser {
       state.ftCursor.reliable = false;
       state.ftCursor.source = 'preserved ZPL';
     } else {
+      // ^CV is a persistent printer switch, not barcode content. Keep its source
+      // order and Y/N value in output while letting the field use its renderer.
+      // Emit even for an empty group so a trailing switch is not lost.
+      for (const token of group.commands.filter(token => token.command === 'CV')) {
+        state.elements.push({ type: 'RAW', text: state.source.slice(token.start, token.end).trimEnd() });
+      }
       const element = this._buildElement(group, state);
       if (element) {
         const fm = group.commands.findLast(token => token.command === 'FM');

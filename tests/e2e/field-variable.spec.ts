@@ -86,7 +86,7 @@ test.describe('^FV field variable', () => {
     });
 
     test('^FV inside an unsupported field stays verbatim in the RAW text', async ({ page }) => {
-        const { elements } = await roundTrip(page, '^XA^FO10,10^CVY^BCN,50,Y^FV123456^FS^XZ');
+        const { elements } = await roundTrip(page, '^XA^FO10,10^ZZY^BCN,50,Y^FV123456^FS^XZ');
         expect(elements).toHaveLength(1);
         expect(elements[0].type).toBe('RAW');
         expect(elements[0].zpl).toContain('^FV123456');
