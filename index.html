@@ -270,6 +270,47 @@
       animation: walkthrough-fade-in 0.2s ease;
     }
 
+    /* Ring a stored-graphic row that just arrived from "Move to storage". */
+    @keyframes stored-graphic-flash {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+      15%, 60% { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.55); }
+    }
+
+    .stored-graphic-flash {
+      animation: stored-graphic-flash 1.6s ease-out;
+    }
+
+    #view-editor:not(.is-fullscreen) details[data-fs-tab="graphics"][open] {
+      position: fixed;
+      top: 96px;
+      left: 24px;
+      width: 290px;
+      max-height: calc(100dvh - 120px);
+      z-index: 35;
+      background: var(--d-surface, white);
+      border: 1px solid var(--d-border, #cbd5e1);
+      border-radius: 8px;
+      box-shadow: 0 8px 24px #0f172a26;
+      overflow: hidden;
+    }
+
+    .graphics-panel-content {
+      max-height: calc(100dvh - 180px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    @media (max-width: 1023px) {
+      #view-editor:not(.is-fullscreen) details[data-fs-tab="graphics"][open] {
+        left: 16px;
+        width: min(290px, calc(100vw - 32px));
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stored-graphic-flash { animation: none; }
+    }
+
     @keyframes walkthrough-fade-in {
       from {
         opacity: 0;
@@ -1103,8 +1144,8 @@
     /* ---- Tab switching: which card and which subsection is visible ----
        Driven by data-fs-active-tab on #view-editor (set by FullscreenController).
        The "add" and "layers" tabs live inside #elements-card;
-       "preview-data", "label-setup", "print-config", "offsets", "font" live
-       inside #settings-card. Every tab name must be listed in all three rule
+       "preview-data", "label-setup", "print-config", "offsets", "font",
+       "graphics" live inside #settings-card. Every tab name must be listed in all three rule
        blocks below (content, section title, and the hide-the-other-card rule) —
        a name missing from them renders as an empty panel. */
 
@@ -1123,7 +1164,8 @@
     #view-editor.is-fullscreen[data-fs-active-tab="label-setup"] :is(#elements-card, #settings-card) [data-fs-tab="label-setup"],
     #view-editor.is-fullscreen[data-fs-active-tab="print-config"] :is(#elements-card, #settings-card) [data-fs-tab="print-config"],
     #view-editor.is-fullscreen[data-fs-active-tab="offsets"] :is(#elements-card, #settings-card) [data-fs-tab="offsets"],
-    #view-editor.is-fullscreen[data-fs-active-tab="font"] :is(#elements-card, #settings-card) [data-fs-tab="font"] {
+    #view-editor.is-fullscreen[data-fs-active-tab="font"] :is(#elements-card, #settings-card) [data-fs-tab="font"],
+    #view-editor.is-fullscreen[data-fs-active-tab="graphics"] :is(#elements-card, #settings-card) [data-fs-tab="graphics"] {
       display: block;
     }
 
@@ -1141,21 +1183,23 @@
     #view-editor.is-fullscreen[data-fs-active-tab="label-setup"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="label-setup"],
     #view-editor.is-fullscreen[data-fs-active-tab="print-config"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="print-config"],
     #view-editor.is-fullscreen[data-fs-active-tab="offsets"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="offsets"],
-    #view-editor.is-fullscreen[data-fs-active-tab="font"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="font"] {
+    #view-editor.is-fullscreen[data-fs-active-tab="font"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="font"],
+    #view-editor.is-fullscreen[data-fs-active-tab="graphics"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="graphics"] {
       display: flex;
     }
 
     /* Hide whichever card has no active section.
        add + layers live in #elements-card → hide #settings-card on those tabs.
-       preview-data/label-setup/print-config/offsets/font live in #settings-card
-       → hide #elements-card. */
+       preview-data/label-setup/print-config/offsets/font/graphics live in
+       #settings-card → hide #elements-card. */
     #view-editor.is-fullscreen[data-fs-active-tab="add"] #settings-card,
     #view-editor.is-fullscreen[data-fs-active-tab="layers"] #settings-card,
     #view-editor.is-fullscreen[data-fs-active-tab="preview-data"] #elements-card,
     #view-editor.is-fullscreen[data-fs-active-tab="label-setup"] #elements-card,
     #view-editor.is-fullscreen[data-fs-active-tab="print-config"] #elements-card,
     #view-editor.is-fullscreen[data-fs-active-tab="offsets"] #elements-card,
-    #view-editor.is-fullscreen[data-fs-active-tab="font"] #elements-card {
+    #view-editor.is-fullscreen[data-fs-active-tab="font"] #elements-card,
+    #view-editor.is-fullscreen[data-fs-active-tab="graphics"] #elements-card {
       display: none !important;
     }
 
@@ -1482,6 +1526,10 @@
         <button type="button" class="fs-icon-btn" data-fs-tab="font" data-tooltip="Font Settings"
           aria-label="Font Settings">
           <span class="material-icons-outlined">text_fields</span>
+        </button>
+        <button type="button" class="fs-icon-btn" data-fs-tab="graphics" data-tooltip="Graphics"
+          aria-label="Graphics">
+          <span class="material-icons-outlined">image</span>
         </button>
         <button type="button" class="fs-icon-btn" data-fs-tab="preview-data" data-tooltip="Preview Data"
           aria-label="Preview Data">
@@ -2072,6 +2120,59 @@
                     </div>
                     <p id="custom-font-error" class="text-red-500 text-[10px] mt-1 hidden"></p>
                   </div>
+                </div>
+              </details>
+
+              <h2 class="fs-section-title" data-fs-tab="graphics">Graphics
+                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                  aria-label="Collapse panel">
+                  <span class="material-icons-round text-base">chevron_left</span>
+                </button>
+              </h2>
+              <!-- Graphics: the label's graphic storage (~DG), recalled by ^XG / ^IM -->
+              <details class="group border-t border-slate-100" data-fs-tab="graphics">
+                <summary
+                  class="flex justify-between items-center font-medium cursor-pointer list-none px-4 py-2.5 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors text-sm">
+                  <span>Graphics</span>
+                  <span class="transition group-open:rotate-180">
+                    <svg fill="none" height="16" shape-rendering="geometricPrecision" stroke="currentColor"
+                      stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="16">
+                      <path d="M6 9l6 6 6-6"></path>
+                    </svg>
+                  </span>
+                </summary>
+                <div class="graphics-panel-content p-4 text-slate-500 text-xs space-y-3">
+                  <label class="block font-medium text-slate-700 mb-2 flex justify-between">
+                    Stored Graphics
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-xg.html"
+                      target="_blank" class="text-blue-500 hover:underline">^XG</a>
+                  </label>
+                  <div id="stored-graphics-list" class="space-y-2 mb-4">
+                    <!-- Stored graphics will be rendered here -->
+                  </div>
+                  <div class="mb-2">
+                    <input type="file" id="stored-graphic-upload" accept="image/*" class="hidden" />
+                    <button id="upload-stored-graphic-btn" type="button"
+                      class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md border border-dashed border-blue-300 text-blue-600 hover:bg-blue-50 transition-colors">
+                      <span class="material-icons-round text-sm">upload</span>
+                      <span>Upload image</span>
+                    </button>
+                    <p class="text-[11px] text-slate-500 mt-1">Exported labels reference these images by name. Download each image's install ZPL and send it to the printer before printing. Printer installation is not verified here.</p>
+                  </div>
+                  <p class="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Or add a printer-resident graphic</p>
+                  <div class="grid grid-cols-[1fr_auto] gap-2 items-end">
+                    <div>
+                      <label for="new-graphic-path" class="text-[10px] text-slate-400 uppercase tracking-wider">Path</label>
+                      <input type="text" id="new-graphic-path" placeholder="R:LOGO.GRF"
+                        class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
+                    </div>
+                    <button id="add-stored-graphic-btn"
+                      class="flex items-center justify-center px-1.5 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 transition-colors"
+                      title="Add Stored Graphic">
+                      <span class="material-icons-round text-sm">add</span>
+                    </button>
+                  </div>
+                  <p id="stored-graphic-error" class="text-red-500 text-[10px] mt-1 hidden"></p>
                 </div>
               </details>
             </div>

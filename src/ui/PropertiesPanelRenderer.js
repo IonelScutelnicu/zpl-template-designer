@@ -12,6 +12,7 @@ import { SYMBOLOGY_LABELS, SYMBOLOGY_META, BARCODE_SYMBOLOGIES, QR_SYMBOLOGIES, 
 import { getBarcodeSymbology } from '../barcodes/BarcodeSymbologies.js';
 import { getQRCodeSymbology } from '../barcodes/QRCodeSymbologies.js';
 import { placeholderNames } from '../utils/placeholders.js';
+import { effectiveMagnification, findGraphic, graphicSourceDataUrl } from '../utils/storedGraphics.js';
 
 // Whether the content alone forces ^FH, asked of render() so each element type's
 // own line-break handling counts (^TB escapes a break, ^FB and ^A do not). The
@@ -1263,6 +1264,7 @@ ${escapeHtml(values[name] ?? "")}</textarea>
    * Render GRAPHIC (^GF Graphic Field) properties
    */
   renderGraphicProperties(element) {
+    if (element.graphicPath) return this.renderRecallGraphicProperties(element);
     const isOpaque = element.isOpaque && element.isOpaque();
     const isEditable = element.isEditable && element.isEditable();
     const encodingLabel = isOpaque ? 'Opaque' : (element.encodingFormat === 'B64' ? ':B64:' : 'A (hex)');
@@ -1283,7 +1285,7 @@ ${escapeHtml(values[name] ?? "")}</textarea>
     const thumbnail = element.sourceDataUrl ? `
       <div class="mb-3 flex flex-col gap-1">
         <label class="block text-xs font-medium text-slate-700">Source preview</label>
-        <img src="${element.sourceDataUrl}" alt="source"
+        <img src="${escapeHtml(element.sourceDataUrl)}" alt="source"
           class="max-w-full max-h-24 object-contain rounded border border-slate-200 bg-white p-1" />
       </div>
     ` : '';
@@ -1412,10 +1414,135 @@ ${escapeHtml(values[name] ?? "")}</textarea>
           class="w-full px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-700 hover:border-blue-500 hover:text-blue-600 transition-colors">
           ${replaceLabel}
         </button>
+        ${element.bytes && !isOpaque ? `
+        <button type="button" id="prop-graphic-to-storage"
+          class="mt-2 w-full px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-700 hover:border-blue-500 hover:text-blue-600 transition-colors"
+          title="Store the image once and recall it by name (^XG) instead of inlining it">
+          Move to storage
+        </button>` : ''}
       `, { open: true, elementType: element.type })}
       ${this.renderSection("Size &amp; Conversion", `
         ${sizeRow}
         ${thresholdControl}
+      `, { open: true, elementType: element.type })}
+      ${this.renderSection("Appearance", this.renderReversePrintRow(element), { open: true, elementType: element.type })}
+    `;
+  }
+
+  /**
+   * Render a recall graphic (^XG / ^IM) — an element that names an image in the
+   * label's graphic storage instead of carrying one. No orientation control:
+   * neither command takes one, and the bitmap isn't the element's to rotate.
+   */
+  /** Whether the stored graphic this element recalls still has its source image. */
+  graphicHasSourceImage(element) {
+    return !!graphicSourceDataUrl(findGraphic(this.labelSettings?.storedGraphics, element.graphicPath));
+  }
+
+  recallGraphicSizeCaption(element) {
+    if (!element.bytes) return 'Size unknown until an image is attached. Dashed box is a placeholder.';
+    const { magX, magY } = effectiveMagnification(element);
+    const dpmm = this.labelSettings?.dpmm || 8;
+    const mm = n => Number((n / dpmm).toFixed(2));
+    return `${magX}× horizontal · ${magY}× vertical · ${element.widthDots}×${element.heightDots} dots · ${mm(element.widthDots)}×${mm(element.heightDots)} mm`;
+  }
+
+  renderRecallGraphicProperties(element) {
+    const stored = this.labelSettings?.storedGraphics || [];
+    const isIM = element.recall === 'IM';
+    const resolved = !!element.bytes;
+    const magX = isIM ? 1 : (element.magX || 1);
+    const magY = isIM ? 1 : (element.magY || 1);
+
+    const options = stored.map(entry => `
+      <option value="${escapeHtml(entry.path)}" ${entry.path === element.graphicPath ? 'selected' : ''}>
+        ${escapeHtml(entry.path)}${entry.source ? '' : ' (no image)'}
+      </option>`).join('');
+    // A path the store no longer holds still has to show as the current value,
+    // or the select would silently reassign the element to another graphic.
+    const orphan = stored.some(entry => entry.path === element.graphicPath)
+      ? ''
+      : `<option value="${escapeHtml(element.graphicPath)}" selected>${escapeHtml(element.graphicPath)} (${resolved ? 'printer search' : 'missing'})</option>`;
+
+    const unresolvedNotice = resolved ? '' : `
+      <div class="mb-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
+        This graphic has no image yet — the printer resolves it by name. Add one in the Graphics panel to see it here and in the preview.
+        <button type="button" id="prop-graphic-open-panel" class="mt-1 block text-blue-600 hover:underline">Open Graphics panel</button>
+      </div>`;
+
+    // Switching back to an inline ^GF copies the stored bitmap onto the element,
+    // so it never needs the original file — the point being that "Move to
+    // storage" stays reversible on a template that arrived from someone else.
+    const inlineRow = resolved ? `
+      <div class="mt-3 pt-3 border-t border-slate-100">
+        <button type="button" id="prop-graphic-inline"
+          class="w-full px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-slate-700 hover:border-blue-500 hover:text-blue-600 transition-colors">
+          Inline on this element
+        </button>
+        <p class="text-[10px] text-slate-400 mt-1 leading-relaxed">
+          Copies the stored image back onto this element as <span class="font-mono">^GF</span> bytes — no upload needed.
+          ${this.graphicHasSourceImage(element) ? 'Width and threshold become editable again.' : 'The original image is gone, so width and threshold stay fixed.'}
+          ${escapeHtml(element.graphicPath)} stays in the Graphics panel.
+        </p>
+      </div>` : '';
+
+    const magRow = isIM ? `
+      <p class="text-[11px] text-slate-500">^IM recalls the graphic at its stored size — it has no magnification.</p>
+    ` : `
+      <div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-end mb-3">
+        <div>
+          <label for="prop-graphic-mag-x" class="block text-xs font-medium text-slate-700 mb-1">Horizontal scale</label>
+          <input id="prop-graphic-mag-x" type="number" min="1" max="10" step="1" value="${magX}"
+            class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" />
+        </div>
+        <button type="button" id="prop-graphic-aspect-lock"
+          aria-label="Link horizontal and vertical scale" aria-pressed="${element.aspectLocked !== false}"
+          data-tooltip="${element.aspectLocked !== false ? 'Magnification locked — click to unlock' : 'Magnification unlocked — click to relock'}"
+          class="flex items-center justify-center w-[30px] h-[30px] rounded-md border transition-colors ${element.aspectLocked !== false ? 'bg-white text-blue-600 shadow-sm border-slate-200' : 'bg-slate-100 text-slate-400 border-slate-200 hover:text-blue-600'}">
+          <span class="material-icons-round text-[16px] leading-none">${element.aspectLocked !== false ? 'link' : 'link_off'}</span>
+        </button>
+        <div>
+          <label for="prop-graphic-mag-y" class="block text-xs font-medium text-slate-700 mb-1">Vertical scale</label>
+          <input id="prop-graphic-mag-y" type="number" min="1" max="10" step="1" value="${magY}"
+            class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500" />
+        </div>
+      </div>`;
+
+    const sizeCaption = this.recallGraphicSizeCaption(element);
+
+    return `
+      ${this.renderAlignmentControls(element)}
+      ${this.renderSection("Position", `
+        <div class="grid grid-cols-2 gap-3">
+          ${this.createInputGroup("X Position", "prop-x", element.x, "number", { min: 0 })}
+          ${this.createInputGroup("Y Position", "prop-y", element.y, "number", { min: 0 })}
+        </div>
+        ${this.renderAnchorToggle(element)}
+      `, { elementType: element.type })}
+      ${this.renderSection("Image", `
+        ${unresolvedNotice}
+        <div class="mb-3">
+          <label class="block text-xs font-medium text-slate-700 mb-1">Stored graphic</label>
+          <select id="prop-graphic-source"
+            class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 bg-white focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+            ${orphan}${options}
+          </select>
+          <button type="button" id="prop-graphic-manage"
+            class="text-[10px] text-blue-600 hover:underline mt-1">Manage in Graphics panel</button>
+        </div>
+        <div class="mb-1">
+          <label class="block text-xs font-medium text-slate-700 mb-1">Recall command</label>
+          <select id="prop-graphic-recall"
+            class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 bg-white focus:ring-1 focus:ring-blue-500 focus:border-blue-500">
+            <option value="XG" ${isIM ? '' : 'selected'}>^XG — Recall Graphic (scalable)</option>
+            <option value="IM" ${isIM ? 'selected' : ''}>^IM — Image Move (1:1)</option>
+          </select>
+        </div>
+        ${inlineRow}
+      `, { open: true, elementType: element.type })}
+      ${this.renderSection("Size", `
+        ${magRow}
+        <p id="prop-graphic-size-caption" class="text-[11px] text-slate-500 mt-1" aria-live="polite">${escapeHtml(sizeCaption)}</p>
       `, { open: true, elementType: element.type })}
       ${this.renderSection("Appearance", this.renderReversePrintRow(element), { open: true, elementType: element.type })}
     `;

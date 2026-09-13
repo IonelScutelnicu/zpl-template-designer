@@ -42,6 +42,7 @@ const PANELS = {
   offsets: 'offsets',
   font: 'font',
   previewData: 'preview-data',
+  graphics: 'graphics',
 };
 
 const resolvePanel = (name) => {

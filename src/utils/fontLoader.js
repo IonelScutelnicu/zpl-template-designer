@@ -1,6 +1,6 @@
 import { resolveSymbology, getHriConfig } from './barcodeGeometry.js';
 import { customFontFamily, fontBytesFromSource, isValidFontHash, resolveRenderFontId } from './customFonts.js';
-import { DEFAULT_FONT_ID } from '../config/constants.js';
+import { DEFAULT_FONT_ID, ZPL_FONTS } from '../config/constants.js';
 
 const FONT_SOURCES = {
   A: { family: 'Bitstream Vera Sans Mono', src: 'src/fonts/VeraMono.ttf' },
@@ -51,6 +51,29 @@ export function ensureFontLoaded(fontId) {
 // bake the OS fallback font (which differs per platform) into the pixels.
 export function fontsSettled() {
   return Promise.all(pending.values());
+}
+
+// Fonts 0 and P-V have no FONT_SOURCES entry: they draw in the CSS family their
+// ZPL_FONTS config names, and font 0's "Roboto Condensed" is fetched over the
+// network by the stylesheet. Canvas requests such a face but paints the fallback
+// without waiting for it, so the load has to be kicked (and awaited) here too --
+// otherwise the first paint bakes in Arial Narrow and nothing re-renders.
+function cssFamilyKey(fontId) {
+  return `css:${fontId}`;
+}
+
+function ensureCssFamilyLoaded(fontId) {
+  const font = ZPL_FONTS[fontId];
+  if (!font?.family) return Promise.resolve(false);
+  const key = cssFamilyKey(fontId);
+  if (loaded.has(key)) return Promise.resolve(false);
+  if (pending.has(key)) return pending.get(key);
+  // Any size works: load() matches faces by family/weight, not by px.
+  const p = document.fonts.load(`${font.weight || 'normal'} 40px ${font.family}`)
+    .then(faces => { loaded.add(key); return faces.length > 0; })
+    .catch(() => { loaded.add(key); return false; });
+  pending.set(key, p);
+  return p;
 }
 
 function customFontKey(source) {
@@ -109,10 +132,14 @@ export function prefetchFontsForElements(elements, labelSettings, onLoaded) {
       && !failed.has(customFontKey(source)) && !pending.has(customFontKey(source)));
   const needed = [...ids]
     .filter(id => FONT_SOURCES[id] && !loaded.has(id) && !failed.has(id));
-  if (needed.length === 0 && customNeeded.length === 0) return;
+  const cssNeeded = [...ids]
+    .filter(id => !FONT_SOURCES[id] && ZPL_FONTS[id] && !loaded.has(cssFamilyKey(id))
+      && !pending.has(cssFamilyKey(id)));
+  if (needed.length === 0 && customNeeded.length === 0 && cssNeeded.length === 0) return;
   Promise.all([
     ...needed.map(ensureFontLoaded),
     ...customNeeded.map(ensureCustomFontLoaded),
+    ...cssNeeded.map(ensureCssFamilyLoaded),
   ]).then(results => {
     if (results.some(Boolean) || needed.some(id => loaded.has(id))) onLoaded();
   });

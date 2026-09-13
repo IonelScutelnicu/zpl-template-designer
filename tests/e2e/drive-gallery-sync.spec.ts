@@ -335,6 +335,10 @@ test.describe('Drive → Gallery cache sync', () => {
             page.waitForResponse(r => /\/drive\/v3\/files\?/.test(r.url())),
             page.goto('/?view=gallery'),
         ]);
+        // The stat counts curated templates too, and those load from their own
+        // fetches: reading it before they land gives 0 and makes the expected
+        // total off by the whole gallery.
+        await expect(page.locator('#stat-templates')).toHaveText(/^[1-9][0-9]*$/);
         const initialCount = await page.locator('#stat-templates').textContent();
 
         // Switch to editor

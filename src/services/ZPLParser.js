@@ -9,6 +9,7 @@ import { placeholderName } from '../utils/placeholders.js';
 import { emittedOriginOffset, normalizeFoJustifyImport, normalizeFtImport, typesetCursorAdvance } from '../utils/fieldAnchor.js';
 import { getParserSymbology } from '../barcodes/QRCodeSymbologies.js';
 import { MAX_CUSTOM_FONT_BYTES, bytesToBase64, ensurePrinterDrive, isUnknownFontId, normalizePrinterFontPath, nextCustomFontId, resolveRenderFontId } from '../utils/customFonts.js';
+import { MAX_GRAPHIC_BYTES, clampMagnification, decodeDownloadGraphicData, effectiveMagnification, findGraphic, normalizeGraphicPath } from '../utils/storedGraphics.js';
 import { BY_DEFAULT_HEIGHT, DEFAULT_FONT_ID } from '../config/constants.js';
 import { clampCharGap, normalizePrintDirection } from '../utils/fieldParameter.js';
 import { clampNumber } from '../utils/geometry.js';
@@ -28,6 +29,8 @@ const KNOWN_COMMANDS = new Set([
   'XA', 'XZ', 'PW', 'PR', 'PO', 'PM', 'MN', 'LL', 'SD', 'LH', 'LT', 'LS', 'CI', 'MT',
   'CF', 'CW', 'DY', 'PQ', 'FO', 'FT', 'FM', 'A', 'FB', 'TB', 'FD', 'FH', 'FS', 'FR', 'SN', 'BC', 'BY',
   'BQ', 'GB', 'GE', 'GC', 'GD', 'GF', 'GS', 'FX',
+  // Graphic storage: ~DG downloads an image, ^XG / ^IM recall it by path.
+  'DG', 'XG', 'IM',
   // Native variable and clock commands are supported no-ops during import.
   'FE', 'FC', 'FN', 'SO',
   // ^FV carries field data exactly like ^FD; the difference is what the printer
@@ -159,7 +162,7 @@ function tokenFwOrientation(token) {
  */
 const HEADER_COMMANDS = new Set([
   'XA', 'XZ', 'PW', 'PR', 'PO', 'PM', 'MN', 'LL', 'SD', 'LH', 'LT', 'LS', 'CI', 'MT',
-  'CF', 'CW', 'DY', 'PQ', 'LR'
+  'CF', 'CW', 'DY', 'DG', 'PQ', 'LR'
 ]);
 
 /**
@@ -310,6 +313,16 @@ export class ZPLParser {
       if (isHexTrueType) tokens.push({ prefix: '~', command: 'DY', params, start: -1, end: -1 });
     }
 
+    // ~DG image downloads are immediate commands and conventionally sit in the
+    // same preamble. Their payload is hex or ACS run-length, neither of which
+    // contains ^ or ~, so it can be sliced the same way. (A ~DG inside the
+    // format body is tokenized normally by the loop below — printers accept
+    // both placements, and Labelary renders both.)
+    for (const match of zpl.slice(0, xaIndex).matchAll(/~DG([^~^]*)/gi)) {
+      const params = match[1].trim();
+      if (params) tokens.push({ prefix: '~', command: 'DG', params, start: -1, end: -1 });
+    }
+
     // Match command starts: ^ or ~ followed by 1-2 letter command code
     const commandRegex = /([~^])([A-Za-z]{1,2})/g;
     const matches = [];
@@ -393,6 +406,10 @@ export class ZPLParser {
       sawCfHeight: false,
       customFonts: [],
       fontDownloads: new Map(),
+      // ~DG images keyed by normalized path, plus the ^XG / ^IM paths that were
+      // recalled without one (they become placeholder entries).
+      storedGraphics: new Map(),
+      recalledGraphics: new Set(),
       // ^CW may appear after the fields it applies to, so its font IDs are
       // reserved up front — an ^A@ font must not be assigned a letter that a
       // later ^CW claims, or the label would emit two ^CW for the same ID.
@@ -435,7 +452,13 @@ export class ZPLParser {
       ftCursor: { x: 0, y: 0, reliable: true, source: null }
     };
 
+    // Downloads may follow their recall; dimensions must be known before
+    // converting ^FT/right-justified origins to canvas coordinates.
+    for (const token of tokens.filter(token => token.command === 'DG')) {
+      this._parseHeaderCommand(token, state, options);
+    }
     for (const token of tokens) {
+      if (token.command === 'DG') continue;
       // Check for unknown commands. ^B is only "known" for ^B0 (Aztec), ^B1 (Code 11),
       // ^B2 (Interleaved 2 of 5), ^B3 (Code 39), ^B4 (Code 49), ^B5 (Planet Code), ^B7
       // (PDF417), ^B8 (EAN-8) and ^B9 (UPC-E); other numeric variants (^B6, …) have no
@@ -676,6 +699,11 @@ export class ZPLParser {
         return source ? { ...font, source } : font;
       });
     }
+
+    // Graphic storage, same deal: ~DG may follow the ^XG that recalls it. A
+    // path recalled with no ~DG behind it becomes a placeholder entry rather
+    // than being dropped, so the reference stays visible and re-exports intact.
+    this._applyStoredGraphics(state);
 
     // Resolve the one ^LH the label carries and fold it out of the absolute
     // coordinates the fields were parsed in. Runs before _applyLabelMeta because
@@ -1250,6 +1278,34 @@ export class ZPLParser {
         });
         break;
       }
+      case 'DG': {
+        // ~DGd:o.x,t,w,data — the data field can itself contain ',' (an ACS
+        // "fill the row with zeros" code), so it is everything past the third
+        // comma rather than one split field.
+        const parts = token.params.split(',');
+        const path = normalizeGraphicPath(ensurePrinterDrive(parts[0]));
+        // Zebra's own example zero-pads these (~DGR:SAMPLE.GRF,00080,010,...).
+        const totalBytes = Number.parseInt(parts[1], 10) || 0;
+        const bytesPerRow = Number.parseInt(parts[2], 10) || 0;
+        const bytes = bytesPerRow > 0 && bytesPerRow <= 4096
+          && totalBytes > 0 && totalBytes <= MAX_GRAPHIC_BYTES && parts.length > 3
+          ? decodeDownloadGraphicData(parts.slice(3).join(','), bytesPerRow, totalBytes, acsToBytes)
+          : null;
+        const heightDots = bytes ? Math.floor(bytes.length / bytesPerRow) : 0;
+        if (!path || !bytes || heightDots <= 0 || bytes.length > MAX_GRAPHIC_BYTES) {
+          state.warnings.push({ command: '~DG', message: 'Invalid or unsupported embedded graphic was ignored' });
+          break;
+        }
+        state.storedGraphics.set(path, {
+          fileName: path.slice(path.indexOf(':') + 1),
+          widthDots: bytesPerRow * 8,
+          heightDots,
+          bytesPerRow,
+          size: bytes.length,
+          data: bytesToBase64(bytes),
+        });
+        break;
+      }
       case 'PQ': {
         const parts = token.params.split(',');
         const qtyStr = parts[0] || '';
@@ -1313,6 +1369,14 @@ export class ZPLParser {
     // Determine element type based on commands present
     if (hasCommand('GF')) {
       return this._parseGraphicField(group, getCommand('GF'), getCommand('FD'), hasReverse, state);
+    }
+
+    if (hasCommand('XG')) {
+      return this._parseRecallGraphic(group, getCommand('XG'), 'XG', hasReverse, state);
+    }
+
+    if (hasCommand('IM')) {
+      return this._parseRecallGraphic(group, getCommand('IM'), 'IM', hasReverse, state);
     }
 
     if (hasCommand('GC')) {
@@ -2477,6 +2541,53 @@ export class ZPLParser {
    * decode) is preserved as opaque — the original ^FO/^GF/^FD/^FS bytes are
    * stashed and re-emitted verbatim so the user doesn't lose them on round-trip.
    */
+  /**
+   * Fold downloaded (~DG) and merely recalled (^XG/^IM) graphics into one store.
+   * Downloads that nothing recalls are kept too — the label still carries them,
+   * and dropping them would lose data on re-export.
+   */
+  _applyStoredGraphics(state) {
+    const entries = [...state.storedGraphics].map(([path, source]) => ({ path, source }));
+    for (const path of state.recalledGraphics) {
+      if (!findGraphic(entries, path)) entries.push({ path });
+    }
+    state.labelSettings.storedGraphics = entries;
+  }
+
+  /**
+   * ^XGd:o.x,mx,my (recall graphic) and ^IMd:o.x (image move). Same command
+   * apart from magnification, which ^IM does not have. The bitmap is not part
+   * of the field — it comes from the label's graphic storage, so an unresolved
+   * path registers a placeholder the user can attach an image to later.
+   */
+  _parseRecallGraphic(group, token, kind, hasReverse, state) {
+    const parts = (token.params || '').split(',');
+    const path = normalizeGraphicPath(parts[0]) || 'UNKNOWN.GRF';
+    state.recalledGraphics.add(path);
+
+    const data = {
+      type: 'GRAPHIC',
+      x: group.x,
+      y: group.y,
+      graphicPath: path,
+      recall: kind,
+      reverse: hasReverse,
+    };
+    if (kind === 'XG') {
+      data.magX = parts[1] ? clampMagnification(parts[1]) : 1;
+      data.magY = parts[2] ? clampMagnification(parts[2]) : 1;
+    }
+    const entry = findGraphic([...state.storedGraphics].map(([path, source]) => ({ path, source })), path);
+    if (entry) {
+      const { magX, magY } = effectiveMagnification(data);
+      data.widthDots = entry.source.widthDots * magX;
+      data.heightDots = entry.source.heightDots * magY;
+    } else {
+      data.recallAnchorPending = true;
+    }
+    return data;
+  }
+
   _parseGraphicField(group, gfToken, fdToken, hasReverse, state) {
     const params = (gfToken.params || '').split(',');
     const compression = (params[0] || 'A').trim().toUpperCase();
@@ -2599,6 +2710,7 @@ export class ZPLParser {
       backfeedSpeed: 4,
       fontId: DEFAULT_FONT_ID,
       customFonts: [],
+      storedGraphics: [],
       defaultFontHeight: POWER_UP_FONT_HEIGHT,
       defaultFontWidth: 0,
       homeX: 0,

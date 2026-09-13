@@ -1,16 +1,22 @@
 import { ZPLElement } from './ZPLElement.js';
 import { bytesToAcsHex, bytesToB64WithCrc, bitmapToImageData, rotateBitmap } from '../utils/graphicField.js';
 import { fieldOriginCommand } from '../utils/fieldAnchor.js';
+import { clampMagnification, effectiveMagnification, normalizeGraphicPath } from '../utils/storedGraphics.js';
 
-// Graphic Field Element (^GF / ^GFA)
+// Graphic Field Element (^GF / ^GFA), or a recall of a stored graphic (^XG / ^IM)
 //
-// Two flavors:
+// Flavors:
 // - "editable": has sourceDataUrl + bytes. Threshold/width are tunable; the
 //   element re-rasterizes from the source when those change.
 // - "parsed":   no sourceDataUrl, only bytes (decoded from pasted ZPL).
 //   Editable=false. Width/threshold inputs disabled in the panel.
 // - "opaque":   unsupported encoding (binary B/C, undecodable Z64 or hex). Stores
 //   opaqueRaw verbatim and re-emits it on render(). bytes/imageData are absent.
+// - "recall":   has graphicPath. The bitmap lives in labelSettings.storedGraphics,
+//   not on the element; syncRecallGraphics() pushes it (and the magnified size)
+//   onto the element before anything reads widthDots/heightDots.
+const RECALL_PLACEHOLDER_DOTS = 100;
+
 export class GraphicFieldElement extends ZPLElement {
     constructor(x = 0, y = 0, options = {}) {
         super(x, y);
@@ -30,9 +36,21 @@ export class GraphicFieldElement extends ZPLElement {
             return;
         }
 
+        // Recall of a stored graphic. The path is the identity; magnification is
+        // ^XG-only (^IM has no sizing parameters).
+        if (options.graphicPath) {
+            this.graphicPath = normalizeGraphicPath(options.graphicPath);
+            this.recall = options.recall === 'IM' ? 'IM' : 'XG';
+            this.magX = clampMagnification(options.magX ?? 1);
+            this.magY = clampMagnification(options.magY ?? 1);
+        }
+
         this.sourceDataUrl = options.sourceDataUrl || null;
-        this.widthDots = options.widthDots || 0;
-        this.heightDots = options.heightDots || 0;
+        // An unresolved recall has no bitmap to size itself from, so it keeps a
+        // reserved box big enough to see and select until one is attached.
+        const reserved = this.graphicPath ? RECALL_PLACEHOLDER_DOTS : 0;
+        this.widthDots = options.widthDots || reserved;
+        this.heightDots = options.heightDots || reserved;
         this.bytesPerRow = options.bytesPerRow || Math.ceil(this.widthDots / 8);
         this.threshold = options.threshold ?? 128;
         this.encodingFormat = options.encodingFormat === 'B64' ? 'B64' : 'A';
@@ -57,7 +75,16 @@ export class GraphicFieldElement extends ZPLElement {
     }
 
     isEditable() {
-        return !this.opaqueRaw && !!this.sourceDataUrl;
+        return !this.opaqueRaw && !this.graphicPath && !!this.sourceDataUrl;
+    }
+
+    isRecall() {
+        return !!this.graphicPath;
+    }
+
+    /** True once the store has resolved this recall to a real bitmap. */
+    isResolvedRecall() {
+        return !!this.graphicPath && !!this.bytes;
     }
 
     /** Returns the cached ImageData, building it from bytes if needed. */
@@ -80,6 +107,14 @@ export class GraphicFieldElement extends ZPLElement {
     }
 
     render() {
+        if (this.graphicPath) {
+            // Reference only: the ~DG that installs the image is downloaded from
+            // the Graphics panel, never emitted into the label.
+            const fo = `${fieldOriginCommand(this)}${this.reverse ? '^FR' : ''}`;
+            if (this.recall === 'IM') return `${fo}^IM${this.graphicPath}^FS`;
+            const { magX, magY } = effectiveMagnification(this);
+            return `${fo}^XG${this.graphicPath},${magX},${magY}^FS`;
+        }
         if (this.opaqueRaw) {
             // Re-emit verbatim. Opaque graphics can't be rotated (we don't
             // have the decoded bitmap); the orientation control is hidden
@@ -112,6 +147,7 @@ export class GraphicFieldElement extends ZPLElement {
     }
 
     getDisplayName() {
+        if (this.graphicPath) return `Graphic ${this.graphicPath}`;
         if (this.opaqueRaw) return `Graphic (unsupported encoding)`;
         return `Graphic ${this.widthDots}×${this.heightDots}`;
     }
@@ -134,9 +170,13 @@ export class GraphicFieldElement extends ZPLElement {
         const out = {};
         for (const key of Object.keys(this)) {
             if (key === '_imageData' || key === 'bytes' || key === 'aspectLocked') continue;
+            // Derived from the store on every load — persisting them would let a
+            // stale copy outlive a renamed or re-imaged stored graphic.
+            if (this.graphicPath && (key === '_recallKey' || key === 'srcWidthDots' || key === 'srcHeightDots')) continue;
             out[key] = this[key];
         }
-        if (this.bytes) {
+        // A recall element's raster belongs to labelSettings.storedGraphics.
+        if (this.bytes && !this.graphicPath) {
             let bin = '';
             for (let i = 0; i < this.bytes.length; i++) bin += String.fromCharCode(this.bytes[i]);
             out.bytesB64 = btoa(bin);

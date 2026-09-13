@@ -7,6 +7,7 @@
 import { BARCODE_2D_SIZE_BOUNDS } from '../utils/barcodeGeometry.js';
 import { qrOriginYBias } from '../barcodes/QRCodeSymbologies.js';
 import { resampleBitmap } from '../utils/graphicField.js';
+import { graphicBitmap, graphicSourceFromBitmap } from '../utils/storedGraphics.js';
 import { DEFAULT_FONT_ID, DEFAULT_FONT_HEIGHT } from '../config/constants.js';
 import { enforceFontMinSize, snapRequestedToAllowed } from '../utils/zplFontSnap.js';
 
@@ -64,11 +65,31 @@ function isUnscalableGraphic(el) {
 }
 
 function isEditableGraphic(el) {
-  return el.type === 'GRAPHIC' && !el.opaqueRaw && !!el.sourceDataUrl;
+  return el.type === 'GRAPHIC' && !el.opaqueRaw && !el.graphicPath && !!el.sourceDataUrl;
 }
 
+// A recall element is excluded from both: its raster belongs to graphic
+// storage, which is rescaled once below rather than per referencing element.
 function isParsedGraphic(el) {
-  return el.type === 'GRAPHIC' && !el.opaqueRaw && !el.sourceDataUrl && !!el.bytes;
+  return el.type === 'GRAPHIC' && !el.opaqueRaw && !el.graphicPath && !el.sourceDataUrl && !!el.bytes;
+}
+
+/**
+ * Rescale the label's graphic storage. A stored bitmap is a fixed number of
+ * dots, so a density change would otherwise shrink or grow every logo on the
+ * label physically — the same reason parsed graphics are resampled.
+ */
+function rescaleStoredGraphics(storedGraphics, s) {
+  if (!storedGraphics?.length) return null;
+  let changed = false;
+  const next = storedGraphics.map(entry => {
+    const bitmap = graphicBitmap(entry);
+    if (!bitmap) return entry;
+    changed = true;
+    const resampled = resampleBitmap(bitmap.bytes, bitmap.widthDots, bitmap.heightDots, bitmap.bytesPerRow, s);
+    return { ...entry, source: { ...entry.source, ...graphicSourceFromBitmap(resampled, entry.source.fileName) } };
+  });
+  return changed ? next : null;
 }
 
 /**
@@ -248,6 +269,8 @@ export function applyRescale({ elements, labelSettings, oldDpmm, newDpmm }) {
   if (labelSettings.defaultFontWidth) {
     labelSettingsPatch.defaultFontWidth = scaledDefaultFont.width;
   }
+  const rescaledGraphics = rescaleStoredGraphics(labelSettings.storedGraphics, s);
+  if (rescaledGraphics) labelSettingsPatch.storedGraphics = rescaledGraphics;
   if (labelSettings.homeX) labelSettingsPatch.homeX = scalePos(labelSettings.homeX, s);
   if (labelSettings.homeY) labelSettingsPatch.homeY = scalePos(labelSettings.homeY, s);
 

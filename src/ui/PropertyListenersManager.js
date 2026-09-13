@@ -713,6 +713,7 @@ export class PropertyListenersManager {
    * delegates to the host so it can re-open the file picker.
    */
   attachGraphicProperties(element) {
+    if (element.graphicPath) return this._attachRecallGraphicProperties(element);
     const replaceBtn = document.getElementById('prop-graphic-replace');
     if (replaceBtn) {
       replaceBtn.addEventListener('click', () => {
@@ -746,6 +747,11 @@ export class PropertyListenersManager {
     });
 
     this._attachReverseToggle(element);
+
+    const toStorageBtn = document.getElementById('prop-graphic-to-storage');
+    if (toStorageBtn) {
+      toStorageBtn.addEventListener('click', () => this.callbacks.onGraphicToStorage?.(element));
+    }
 
     if (!element.isEditable || !element.isEditable()) return;
 
@@ -827,6 +833,66 @@ export class PropertyListenersManager {
         }
       });
     }
+  }
+
+  /**
+   * Attach listeners for a recall graphic (^XG / ^IM). Every change here is a
+   * property change, not a re-encode: the raster belongs to graphic storage and
+   * is re-resolved by syncRecallGraphics on the next render.
+   */
+  _attachRecallGraphicProperties(element) {
+    this._attachReverseToggle(element);
+
+    document.getElementById('prop-graphic-open-panel')
+      ?.addEventListener('click', () => this.callbacks.onRevealGraphicsPanel?.(element.graphicPath));
+
+    document.getElementById('prop-graphic-inline')
+      ?.addEventListener('click', () => this.callbacks.onGraphicInline?.(element));
+
+    document.getElementById('prop-graphic-manage')
+      ?.addEventListener('click', () => this.callbacks.onRevealGraphicsPanel?.(element.graphicPath));
+
+    document.getElementById('prop-graphic-source')?.addEventListener('change', (e) => {
+      element.graphicPath = e.target.value;
+      element._recallKey = null;
+      this.callbacks.onRecallGraphicChange?.(element);
+    });
+
+    document.getElementById('prop-graphic-recall')?.addEventListener('change', (e) => {
+      element.recall = e.target.value === 'IM' ? 'IM' : 'XG';
+      element._recallKey = null;
+      this.callbacks.onRecallGraphicChange?.(element);
+    });
+
+    const magXInput = document.getElementById('prop-graphic-mag-x');
+    const magYInput = document.getElementById('prop-graphic-mag-y');
+    const applyMag = (axis, raw) => {
+      if (raw === '') return;
+      const value = clampNumber(Math.round(parseInt(raw, 10) || 1), 1, 10);
+      element.magX = axis === 'x' || element.aspectLocked !== false ? value : element.magX;
+      element.magY = axis === 'y' || element.aspectLocked !== false ? value : element.magY;
+      if (magXInput) magXInput.value = element.magX;
+      if (magYInput) magYInput.value = element.magY;
+      element._recallKey = null;
+      this.callbacks.onRecallGraphicChange?.(element, { rerenderPanel: false });
+    };
+    magXInput?.addEventListener('input', (e) => applyMag('x', e.target.value));
+    magYInput?.addEventListener('input', (e) => applyMag('y', e.target.value));
+    magXInput?.addEventListener('change', (e) => { if (!e.target.value) applyMag('x', '1'); });
+    magYInput?.addEventListener('change', (e) => { if (!e.target.value) applyMag('y', '1'); });
+
+    const lockBtn = document.getElementById('prop-graphic-aspect-lock');
+    lockBtn?.addEventListener('click', () => {
+      element.aspectLocked = element.aspectLocked === false;
+      // Re-locking squares the two factors up on the X value, the same way the
+      // inline graphic's lock snaps height to width.
+      if (element.aspectLocked) applyMag('x', element.magX);
+      lockBtn.setAttribute('aria-pressed', String(element.aspectLocked));
+      lockBtn.dataset.tooltip = element.aspectLocked ? 'Magnification locked — click to unlock' : 'Magnification unlocked — click to relock';
+      lockBtn.querySelector('span').textContent = element.aspectLocked ? 'link' : 'link_off';
+      lockBtn.classList.toggle('text-blue-600', element.aspectLocked);
+      lockBtn.classList.toggle('text-slate-400', !element.aspectLocked);
+    });
   }
 
   /**

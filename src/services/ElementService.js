@@ -219,6 +219,10 @@ export class ElementService {
       case 'GRAPHIC':
         element = new GraphicFieldElement(x, y, {
           sourceDataUrl: props.sourceDataUrl || null,
+          graphicPath: props.graphicPath || null,
+          recall: props.recall,
+          magX: props.magX,
+          magY: props.magY,
           widthDots: props.widthDots || 0,
           heightDots: props.heightDots || 0,
           bytesPerRow: props.bytesPerRow || 0,

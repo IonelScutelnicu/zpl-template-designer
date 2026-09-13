@@ -176,7 +176,7 @@ export class FullscreenController {
     if (panel) panel.open = true;
     const target = panel
       || document.querySelector(`#elements-card [data-fs-tab="${tab}"]`);
-    if (target) target.scrollIntoView({ block: 'nearest' });
+    if (target && tab !== 'graphics') target.scrollIntoView({ block: 'nearest' });
   }
 
   setActiveTab(tab) {

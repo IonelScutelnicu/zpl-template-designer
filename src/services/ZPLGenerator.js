@@ -3,6 +3,7 @@
 
 import { toPlaceholder } from '../utils/placeholders.js';
 import { DEFAULT_FONT_ID, DEFAULT_FONT_HEIGHT } from '../config/constants.js';
+import { syncRecallGraphics } from '../utils/storedGraphics.js';
 
 /**
  * Service for generating ZPL (Zebra Programming Language) output
@@ -15,6 +16,7 @@ export class ZPLGenerator {
    * @returns {string} Complete ZPL string
    */
   generateZPL(elements, labelSettings) {
+    syncRecallGraphics(elements, labelSettings);
     if (!elements || elements.length === 0) {
       return '';
     }
@@ -40,6 +42,7 @@ export class ZPLGenerator {
    * @returns {string} Complete ZPL string for preview
    */
   generatePreviewZPL(elements, labelSettings) {
+    syncRecallGraphics(elements, labelSettings);
     if (!elements || elements.length === 0) {
       return '';
     }
@@ -219,6 +222,7 @@ export class ZPLGenerator {
    * @returns {{ zpl: string, byteMap: Array<{elementId: string|number, startByte: number, endByte: number}> }}
    */
   generatePreviewZPLWithMap(elements, labelSettings) {
+    syncRecallGraphics(elements, labelSettings);
     if (!elements || elements.length === 0) {
       return { zpl: '', byteMap: [] };
     }

@@ -13,9 +13,11 @@ import { ElementsListRenderer } from './ui/ElementsListRenderer.js';
 import { HistoryPanel } from './ui/HistoryPanel.js';
 import { PreviewDataPanel } from './ui/PreviewDataPanel.js';
 import { CustomFontsManager } from './ui/CustomFontsManager.js';
+import { StoredGraphicsManager } from './ui/StoredGraphicsManager.js';
 import { attachFontPicker, ensureSpecimenFaces, fontPickerHtml } from './ui/FontPicker.js';
 import { MAX_CUSTOM_FONT_BYTES, buildFontDownloadPreamble, bytesToBase64, fontPreambleSignature, formatFontDownload, isTrueTypeFont, nextCustomFontId, normalizeCustomFontSources, normalizePrinterFontPath, sanitizePrinterFontPath, sha256Hex } from './utils/customFonts.js';
 import { ensureCustomFontLoaded } from './utils/fontLoader.js';
+import { buildGraphicDownloadPreamble, clampMagnification, effectiveMagnification, findGraphic, formatGraphicDownload, graphicPreambleSignature, graphicSourceDataUrl, graphicSourceFromBitmap, graphicBitmap, normalizeGraphicPath, sanitizeGraphicPath, syncRecallGraphics } from './utils/storedGraphics.js';
 import { PropertyListenersManager } from './ui/PropertyListenersManager.js';
 import { TooltipManager } from './ui/TooltipManager.js';
 import { WarningParser } from './services/WarningParser.js';
@@ -30,7 +32,7 @@ import { FullscreenController } from './ui/FullscreenController.js';
 import { ConfirmModal } from './ui/ConfirmModal.js';
 import { DensityRescaleModal } from './ui/DensityRescaleModal.js';
 import { analyzeRescale, applyRescale } from './services/DensityRescaleService.js';
-import { imageToBitmap } from './utils/graphicField.js';
+import { imageToBitmap, resampleBitmap, rotateBitmap } from './utils/graphicField.js';
 import { loadImage } from './utils/loadImage.js';
 import { escapeHtml, autoGrowTextarea } from './utils/dom-helpers.js';
 import { createTemplate, loadTemplate, updateTemplate } from './services/DriveFiles.js';
@@ -236,9 +238,12 @@ propertiesPanelRenderer = new PropertiesPanelRenderer(() => state.labelSettings,
 let historyPanelUI;
 let previewDataPanel;
 let customFontsManager;
+let storedGraphicsManager;
 // Font ID the shared TTF picker is attaching a preview font to, or null when it
 // is being used to upload a brand new font.
 let attachFontTargetId = null;
+let attachGraphicTargetPath = null;
+let confirmModal;
 let propertyListenersManager;
 let fullscreen;
 
@@ -359,6 +364,12 @@ const customFontsList = document.getElementById("custom-fonts-list");
 const customFontUpload = document.getElementById("custom-font-upload");
 const uploadCustomFontBtn = document.getElementById("upload-custom-font-btn");
 const customFontError = document.getElementById("custom-font-error");
+const storedGraphicsList = document.getElementById("stored-graphics-list");
+const storedGraphicUpload = document.getElementById("stored-graphic-upload");
+const uploadStoredGraphicBtn = document.getElementById("upload-stored-graphic-btn");
+const addStoredGraphicBtn = document.getElementById("add-stored-graphic-btn");
+const newGraphicPath = document.getElementById("new-graphic-path");
+const storedGraphicError = document.getElementById("stored-graphic-error");
 const previewImage = document.getElementById("preview-image");
 const previewBacking = document.getElementById("preview-backing");
 const previewError = document.getElementById("preview-error");
@@ -437,7 +448,7 @@ export function initApp() {
   new TooltipManager().init();
 
   // Initialize confirmation modal
-  const confirmModal = new ConfirmModal();
+  confirmModal = new ConfirmModal();
   const densityRescaleModal = new DensityRescaleModal();
 
   // Start a fresh blank label. Confirms first when there's work to lose
@@ -505,6 +516,35 @@ export function initApp() {
       onRender: () => renderCustomFonts()
     }
   );
+  storedGraphicsManager = new StoredGraphicsManager(
+    { list: storedGraphicsList, error: storedGraphicError },
+    {
+      onRemove: (path) => removeStoredGraphic(path),
+      onRename: (fromPath, toPath) => renameStoredGraphic(fromPath, toPath),
+      onExport: (path) => exportStoredGraphicInstall(path),
+      onPlace: (path) => placeStoredGraphic(path),
+      onAttach: (path) => { attachGraphicTargetPath = path; storedGraphicUpload.click(); },
+      onRender: () => renderStoredGraphics()
+    }
+  );
+  uploadStoredGraphicBtn.addEventListener('click', () => {
+    attachGraphicTargetPath = null; // a cancelled attach must not capture the next upload
+    storedGraphicUpload.click();
+  });
+  storedGraphicUpload.addEventListener('change', async () => {
+    const file = storedGraphicUpload.files?.[0];
+    const targetPath = attachGraphicTargetPath;
+    attachGraphicTargetPath = null;
+    storedGraphicUpload.value = '';
+    if (!file) return;
+    if (targetPath) await attachStoredGraphicImage(targetPath, file);
+    else await uploadStoredGraphic(file);
+  });
+  addStoredGraphicBtn.addEventListener('click', addReferenceGraphic);
+  // Render once up front for the same reason Preview Data does: every other
+  // call site is a store change, so an empty label would show raw markup.
+  renderStoredGraphics();
+
   uploadCustomFontBtn.addEventListener('click', () => {
     attachFontTargetId = null; // a cancelled attach must not capture the next upload
     customFontUpload.click();
@@ -571,6 +611,16 @@ export function initApp() {
       pendingGraphicReplaceId = String(element.id);
       addGraphicFileInput.click();
     },
+    onRecallGraphicChange: (element, { rerenderPanel = true } = {}) => {
+      onGraphicElementUpdated(element, { rerenderPanel });
+      if (!rerenderPanel) {
+        const caption = document.getElementById('prop-graphic-size-caption');
+        if (caption) caption.textContent = propertiesPanelRenderer.recallGraphicSizeCaption(element);
+      }
+    },
+    onGraphicToStorage: (element) => moveGraphicToStorage(element),
+    onGraphicInline: (element) => inlineStoredGraphic(element),
+    onRevealGraphicsPanel: (path) => revealGraphicsPanel(path),
     onRerenderProperties: () => renderPropertiesPanel(),
     getLabelSettings: () => state.labelSettings
   });
@@ -1542,6 +1592,9 @@ function scheduleCanvasPreviewRender() {
 
 export function renderCanvasPreview() {
   if (!canvasRenderer) return;
+  // Recall elements carry only a path and a magnification; resolve them against
+  // graphic storage before anything reads their bitmap or bounds.
+  syncRecallGraphics(state.elements, state.labelSettings);
   if (canvasPreviewFrame !== null) {
     cancelAnimationFrame(canvasPreviewFrame);
     canvasPreviewFrame = null;
@@ -2093,6 +2146,7 @@ function syncLabelSettingsInputs() {
   // Before assigning fontId.value: a custom font id only sticks once its option
   // exists, so the pickers have to carry the restored font list first.
   refreshCustomFontPickers();
+  refreshStoredGraphics();
   fontId.value = state.labelSettings.fontId;
   renderDefaultFontSizeControls();
 }
@@ -2379,6 +2433,227 @@ function withoutHostFontSources(labelSettings) {
       font.source?.host ? { id: font.id, fontFile: font.fontFile } : font
     ),
   };
+}
+
+// --- Graphic storage (~DG / ^XG / ^IM) -------------------------------------
+// Mirrors the custom fonts block above: app.js owns labelSettings, the manager
+// only renders. Every mutation ends in one debounced history commit.
+
+function renderStoredGraphics() {
+  storedGraphicsManager?.render(state.labelSettings.storedGraphics || [], state.elements);
+}
+
+// The store feeds three places: its own list, the recall element's Source
+// picker in Element Properties, and the elements' resolved bitmaps. The picker
+// only exists inside the rendered properties panel, so it needs a re-render.
+function refreshStoredGraphics() {
+  syncRecallGraphics(state.elements, state.labelSettings);
+  renderStoredGraphics();
+  renderPropertiesPanel();
+}
+
+function commitStoredGraphics(storedGraphics, label) {
+  state.updateLabelSettings({ storedGraphics });
+  refreshStoredGraphics();
+  updateZPLOutput();
+  updateElementsList();
+  renderCanvasPreview();
+  scheduleHistoryCommit('stored-graphics', label, { kind: 'settings' });
+}
+
+// Rasterizes a picked image into a stored-graphic payload, or shows why it
+// can't be used and returns null. Width follows the source image, capped to the
+// label the way a dropped-in Image element is.
+async function readGraphicSource(file) {
+  if (!/^image\//.test(file.type || '')) {
+    storedGraphicsManager.showError('Only image files can be stored as graphics');
+    return null;
+  }
+  const dataUrl = await readFileAsDataUrl(file).catch(() => null);
+  if (!dataUrl) {
+    storedGraphicsManager.showError('The selected image could not be read');
+    return null;
+  }
+  const dpmm = state.labelSettings?.dpmm || 8;
+  const labelWidthDots = Math.round((state.labelSettings?.width || 50) * dpmm);
+  const labelHeightDots = Math.round((state.labelSettings?.height || 50) * dpmm);
+  const maxDots = Math.max(8, Math.floor(Math.min(labelWidthDots, labelHeightDots) * 0.8));
+  try {
+    const probe = await loadImageNaturalSize(dataUrl);
+    const targetWidth = Math.max(8, Math.min(probe.width, maxDots));
+    const result = await imageToBitmap(dataUrl, targetWidth, 128);
+    return graphicSourceFromBitmap(result, file.name, dataUrl);
+  } catch (err) {
+    console.error('Failed to rasterize stored graphic:', err);
+    storedGraphicsManager.showError('The selected image could not be converted');
+    return null;
+  }
+}
+
+async function uploadStoredGraphic(file) {
+  const source = await readGraphicSource(file);
+  if (!source) return;
+  const storedGraphics = state.labelSettings.storedGraphics || [];
+  const path = sanitizeGraphicPath(file.name, storedGraphics);
+  storedGraphicsManager.hideError();
+  commitStoredGraphics([...storedGraphics, { path, source }], `Stored ${path}`);
+}
+
+// A reference-only graphic names an image the printer already holds, so
+// attaching one is a preview concern: the path every ^XG resolves is kept.
+async function attachStoredGraphicImage(targetPath, file) {
+  const source = await readGraphicSource(file);
+  if (!source) return;
+  const key = normalizeGraphicPath(targetPath);
+  const storedGraphics = (state.labelSettings.storedGraphics || []).map(entry =>
+    normalizeGraphicPath(entry.path) === key ? { ...entry, source } : entry
+  );
+  storedGraphicsManager.hideError();
+  commitStoredGraphics(storedGraphics, `Attached ${file.name} to ${key}`);
+}
+
+function addReferenceGraphic() {
+  const storedGraphics = state.labelSettings.storedGraphics || [];
+  const path = storedGraphicsManager.validatePath(newGraphicPath.value, storedGraphics);
+  if (!path) return;
+  newGraphicPath.value = '';
+  storedGraphicsManager.hideError();
+  commitStoredGraphics([...storedGraphics, { path }], `Added ${path}`);
+}
+
+// The path is the identity, so a rename has to travel to every ^XG / ^IM that
+// names it — otherwise the elements would silently become unresolved.
+function renameStoredGraphic(fromPath, toPath) {
+  const storedGraphics = state.labelSettings.storedGraphics || [];
+  const from = normalizeGraphicPath(fromPath);
+  const path = storedGraphicsManager.validatePath(toPath, storedGraphics, from);
+  if (!path) {
+    renderStoredGraphics();
+    return;
+  }
+  storedGraphicsManager.hideError();
+  state.elements.forEach(el => {
+    if (el.graphicPath && normalizeGraphicPath(findGraphic(storedGraphics, el.graphicPath)?.path) === from) el.graphicPath = path;
+  });
+  commitStoredGraphics(
+    storedGraphics.map(entry => (normalizeGraphicPath(entry.path) === from ? { ...entry, path } : entry)),
+    `Renamed ${from} to ${path}`
+  );
+}
+
+async function removeStoredGraphic(pathToRemove) {
+  const key = normalizeGraphicPath(pathToRemove);
+  const storedGraphics = state.labelSettings.storedGraphics || [];
+  const users = state.elements.filter(el => el.graphicPath
+    && normalizeGraphicPath(findGraphic(storedGraphics, el.graphicPath)?.path) === key);
+  if (users.length > 0) {
+    const ok = await confirmModal.show(
+      `${users.length} element${users.length === 1 ? '' : 's'} on this label recall ${key}. `
+      + `Removing the graphic deletes ${users.length === 1 ? 'it' : 'them'} too. Continue?`
+    );
+    if (!ok) return;
+    const doomed = new Set(users.map(el => el.id));
+    state.setElements(state.elements.filter(el => !doomed.has(el.id)));
+    state.setSelectedElement(null);
+  }
+  storedGraphicsManager.hideError();
+  commitStoredGraphics(
+    storedGraphics.filter(entry => normalizeGraphicPath(entry.path) !== key),
+    `Removed ${key}`
+  );
+}
+
+function exportStoredGraphicInstall(pathToExport) {
+  const entry = findGraphic(state.labelSettings.storedGraphics, pathToExport);
+  const download = formatGraphicDownload(entry);
+  if (!download) {
+    storedGraphicsManager.showError('This graphic has no image data to export');
+    return;
+  }
+  const stem = normalizeGraphicPath(entry.path).replace(/^[REBA]:/, '').slice(0, -4).toLowerCase();
+  templateManager.downloadFile(`${stem}-install.zpl`, `${download}\n`, 'text/plain;charset=utf-8');
+}
+
+function placeStoredGraphic(path) {
+  elementService.createElement('GRAPHIC', {
+    graphicPath: normalizeGraphicPath(path),
+    recall: 'XG',
+    magX: 1,
+    magY: 1,
+  });
+  refreshStoredGraphics();
+  renderCanvasPreview();
+}
+
+// Converts an inline ^GF element into a stored graphic the label recalls —
+// the way a logo repeated across several labels stops being inlined N times.
+function moveGraphicToStorage(element) {
+  if (!element?.bytes || element.graphicPath) return;
+  const storedGraphics = state.labelSettings.storedGraphics || [];
+  const path = sanitizeGraphicPath(element.sourceDataUrl ? 'IMAGE' : 'GRAPHIC', storedGraphics);
+  // The element's own image travels into the store with the bitmap, so this is
+  // reversible without the original file — see inlineStoredGraphic.
+  const source = graphicSourceFromBitmap(rotateBitmap(element.bytes,
+    element.widthDots, element.heightDots, element.bytesPerRow, element.orientation), path, element.sourceDataUrl);
+  source.sourceOrientation = element.orientation;
+  source.threshold = element.threshold;
+  source.naturalAspectRatio = element.naturalAspectRatio;
+  element.orientation = 'N';
+  element.graphicPath = path;
+  element.recall = 'XG';
+  element.magX = 1;
+  element.magY = 1;
+  element.sourceDataUrl = null;
+  element._recallKey = null;
+  storedGraphicsManager.hideError();
+  commitStoredGraphics([...storedGraphics, { path, source }], `Moved graphic to ${path}`);
+  // Show where the image went: the element now only names it, and everything
+  // that can be done to it from here lives in the Graphics panel.
+  revealGraphicsPanel(path);
+  showToast(`Image moved to ${path} in Graphics`, 'success');
+}
+
+/**
+ * The inverse: put the stored bitmap back on the element as an inline ^GF. No
+ * file picker — the image is already in the label, which is the whole point of
+ * being able to undo a "Move to storage" on a template someone else sent you.
+ * The graphic itself stays in storage; only this element stops referencing it.
+ */
+function inlineStoredGraphic(element) {
+  const entry = findGraphic(state.labelSettings.storedGraphics, element?.graphicPath);
+  let bitmap = graphicBitmap(entry);
+  if (!bitmap) return;
+  const sourceDataUrl = graphicSourceDataUrl(entry);
+  const { magX, magY } = effectiveMagnification(element);
+  bitmap = resampleBitmap(bitmap.bytes, bitmap.widthDots, bitmap.heightDots, bitmap.bytesPerRow, magX, magY);
+  // Restore the original image's axes when it is available for future tuning.
+  const orientation = sourceDataUrl && ['R', 'I', 'B'].includes(entry.source.sourceOrientation)
+    ? entry.source.sourceOrientation : 'N';
+  const inverse = { N: 'N', R: 'B', I: 'I', B: 'R' }[orientation];
+  bitmap = rotateBitmap(bitmap.bytes, bitmap.widthDots, bitmap.heightDots, bitmap.bytesPerRow, inverse);
+  element.orientation = orientation;
+  delete element.graphicPath;
+  delete element.recall;
+  delete element.magX;
+  delete element.magY;
+  delete element.srcWidthDots;
+  delete element.srcHeightDots;
+  delete element._recallKey;
+  element.opaqueRaw = null;
+  element.encodingFormat = 'A';
+  element.crcWarning = false;
+  // Present only when the editor still holds the picture behind the bitmap;
+  // a ~DG import has none, and the element stays a non-tunable parsed graphic.
+  element.sourceDataUrl = sourceDataUrl;
+  element.threshold = Number.isFinite(entry.source.threshold)
+    ? Math.min(255, Math.max(0, entry.source.threshold)) : (element.threshold ?? 128);
+  element.naturalAspectRatio = Number.isFinite(entry.source.naturalAspectRatio) && entry.source.naturalAspectRatio > 0
+    ? entry.source.naturalAspectRatio : bitmap.heightDots / bitmap.widthDots;
+  element.setBitmap(bitmap);
+  onGraphicElementUpdated(element, { rerenderPanel: true });
+  showToast(sourceDataUrl
+    ? 'Image inlined on this element (^GF)'
+    : 'Bitmap inlined (^GF) — no original image, so width and threshold stay fixed', 'success');
 }
 
 function exportCustomFontInstall(fontIdToExport) {
@@ -3085,6 +3360,7 @@ function resolveZplDoc(element) {
 }
 
 function renderPropertiesPanel() {
+  syncRecallGraphics(state.elements, state.labelSettings);
   const selected = state.getSelectedElements();
   const html = propertiesPanelRenderer.render(selected);
   propertiesPanel.innerHTML = html;
@@ -3136,6 +3412,7 @@ function updateZplDocLink() {
 
 // Update Elements List
 function updateElementsList() {
+  renderStoredGraphics();
   const html = elementsListRenderer.render(state.elements, state.getSelectedElements(), state.warnings);
   elementsList.innerHTML = html;
   // Placeholders are discovered from element Content, so the list of Preview Data
@@ -3178,6 +3455,16 @@ function revealPreviewDataPanel() {
   if (fullscreen?.isOn()) fullscreen.setActiveTab("preview-data");
   section?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   panel?.querySelector("[data-placeholder]")?.focus();
+}
+
+function revealGraphicsPanel(highlightPath = null) {
+  const section = storedGraphicsList?.closest("details");
+  if (section) section.open = true;
+  if (fullscreen?.isOn()) fullscreen.focusPanel("graphics");
+  if (highlightPath) {
+    const entry = findGraphic(state.labelSettings.storedGraphics, highlightPath);
+    requestAnimationFrame(() => storedGraphicsManager.highlight(entry?.path || highlightPath));
+  }
 }
 
 // Element operations (delegated to ElementService)
@@ -3263,6 +3550,7 @@ function attachPropertyListeners(element) {
 
 // Update ZPL Output
 function updateZPLOutput() {
+  syncRecallGraphics(state.elements, state.labelSettings);
   const zpl = zplGenerator.generateZPL(state.elements, state.labelSettings);
   zplOutputRaw.value = zpl;
   zplOutputHighlight.innerHTML = highlightZPL(zpl);
@@ -3368,10 +3656,16 @@ async function updatePreview() {
 
   // Generate preview ZPL with byte map for warning resolution
   const generated = zplGenerator.generatePreviewZPLWithMap(state.elements, state.labelSettings);
-  const fontPreamble = buildFontDownloadPreamble(state.elements, state.labelSettings);
-  const prefix = fontPreamble ? `${fontPreamble}\n` : '';
+  // Downloads the label references but never carries: ~DY for custom fonts,
+  // ~DG for stored graphics. Both are preview-only — exported ZPL keeps just
+  // the ^CW / ^XG reference, and the install command is downloaded per item.
+  const preamble = [
+    buildFontDownloadPreamble(state.elements, state.labelSettings),
+    buildGraphicDownloadPreamble(state.elements, state.labelSettings),
+  ].filter(Boolean).join('\n');
+  const prefix = preamble ? `${preamble}\n` : '';
   const previewZpl = prefix + generated.zpl;
-  // The preamble is pure ASCII (~DY header + hex), so its string length is
+  // The preamble is pure ASCII (~DY/~DG header + hex), so its string length is
   // its UTF-8 byte length.
   const byteShift = prefix.length;
   const byteMap = byteShift === 0 ? generated.byteMap : generated.byteMap.map(entry => ({
@@ -3380,10 +3674,11 @@ async function updatePreview() {
     endByte: entry.endByte + byteShift,
   }));
   const { width, height, dpmm } = state.labelSettings;
-  // Key on the compact font signature rather than the multi-MB preamble; the
-  // preamble is fully determined by the referenced fonts' hashes and paths.
+  // Key on the compact preamble signatures rather than the multi-MB preamble;
+  // it is fully determined by the referenced fonts' and graphics' identities.
   const cacheKey = buildPreviewCacheKey(dpmm, width, height,
-    `${fontPreambleSignature(state.elements, state.labelSettings)}\n${generated.zpl}`);
+    `${fontPreambleSignature(state.elements, state.labelSettings)}\n`
+    + `${graphicPreambleSignature(state.elements, state.labelSettings)}\n${generated.zpl}`);
 
   // Cache hit — reuse the rendered image and its warnings (LRU bump).
   const cached = previewCache.get(cacheKey);

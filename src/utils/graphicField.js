@@ -312,14 +312,14 @@ export function rotateBitmap(bytes, widthDots, heightDots, bytesPerRow, orientat
  * @param {number} scale  newDpmm / oldDpmm, > 0
  * @returns {{bytes: Uint8Array, widthDots: number, heightDots: number, bytesPerRow: number}}
  */
-export function resampleBitmap(bytes, widthDots, heightDots, bytesPerRow, scale) {
-  if (scale === 1) {
+export function resampleBitmap(bytes, widthDots, heightDots, bytesPerRow, scale, scaleY = scale) {
+  if (scale === 1 && scaleY === 1) {
     return { bytes, widthDots, heightDots, bytesPerRow };
   }
   const W = widthDots;
   const H = heightDots;
   const newW = Math.max(1, Math.round(W * scale));
-  const newH = Math.max(1, Math.round(H * scale));
+  const newH = Math.max(1, Math.round(H * scaleY));
   const newBytesPerRow = Math.ceil(newW / 8);
   const out = new Uint8Array(newBytesPerRow * newH);
 

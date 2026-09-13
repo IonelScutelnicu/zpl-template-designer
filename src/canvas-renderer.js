@@ -58,6 +58,7 @@ export class CanvasRenderer {
     this.offsetY = 0;
     this.transparentBackground = false;
     this.smartGuides = []; // Active smart guide lines during drag
+    this.resizeBadge = null; // {text, x, y} shown while a quantized resize is in progress
     // View-only canvas rotation (0/90/180/270). Applied in CSS on the preview
     // stage, never to the canvas bitmap — it exists here only so pointer and
     // keyboard input can be mapped back out of screen space.
@@ -196,6 +197,10 @@ export class CanvasRenderer {
     // so guides align with offsets/orientation/mirror.
     if (this.smartGuides.length > 0) {
       this.drawSmartGuides(labelWidthDots, labelHeightDots);
+    }
+
+    if (this.resizeBadge) {
+      this.drawResizeBadge();
     }
 
     // Restore mirror transform if applied
@@ -627,6 +632,45 @@ export class CanvasRenderer {
    */
   clearSmartGuides() {
     this.smartGuides = [];
+  }
+
+  /**
+   * Set the readout shown during a resize whose size can only take discrete
+   * values (currently ^XG magnification). Same lifecycle as smart guides.
+   * @param {{text: string, x: number, y: number}|null} badge
+   */
+  setResizeBadge(badge) {
+    this.resizeBadge = badge;
+  }
+
+  clearResizeBadge() {
+    this.resizeBadge = null;
+  }
+
+  /**
+   * Draw the resize readout just above the element's origin, flipping below it
+   * when there is no room, so it never sits off the top of the label.
+   */
+  drawResizeBadge() {
+    const { text, x, y } = this.resizeBadge;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.font = '11px Inter, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    const padX = 6;
+    const boxH = 18;
+    const boxW = ctx.measureText(text).width + padX * 2;
+    const px = x * this.scale;
+    const above = y * this.scale - boxH - 6;
+    const by = above >= 0 ? above : y * this.scale + 6;
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(px, by, boxW, boxH, 4);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'left';
+    ctx.fillText(text, px + padX, by + boxH / 2);
+    ctx.restore();
   }
 
   /**

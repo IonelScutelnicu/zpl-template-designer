@@ -35,6 +35,7 @@ export class AppState {
       previewData: {},         // Preview Data: placeholder name → sample value (canvas + preview only)
       fontId: DEFAULT_FONT_ID, // ^CF default font identifier
       customFonts: [],         // Array of {id, fontFile} for ^CW commands
+      storedGraphics: [],      // Graphic storage: {path, source?} recalled by ^XG / ^IM
       defaultFontHeight: DEFAULT_FONT_HEIGHT, // ^CF default font height
       defaultFontWidth: 0,     // ^CF default font width (0 = omit from ZPL)
       homeX: 0,                // ^LH x position
@@ -440,12 +441,13 @@ export class AppState {
    * @returns {Object} Serialized state
    */
   serialize() {
-    // Custom font entries hold multi-MB base64 payloads and are replaced, never
-    // mutated, so share them by reference across snapshots instead of deep-
-    // copying them into every history entry.
-    const { customFonts, ...settings } = this.labelSettings;
+    // Custom font and stored graphic entries hold multi-MB base64 payloads and
+    // are replaced, never mutated, so share them by reference across snapshots
+    // instead of deep-copying them into every history entry.
+    const { customFonts, storedGraphics, ...settings } = this.labelSettings;
     const labelSettings = JSON.parse(JSON.stringify(settings));
     if (customFonts) labelSettings.customFonts = [...customFonts];
+    if (storedGraphics) labelSettings.storedGraphics = [...storedGraphics];
     return {
       labelSettings,
       elements: this.elements.map(element => {

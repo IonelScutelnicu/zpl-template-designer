@@ -246,6 +246,12 @@ export class SerializationService {
           : null;
         element = new GraphicFieldElement(data.x, data.y, {
           sourceDataUrl: safeSourceDataUrl,
+          // A recall element carries no raster; syncRecallGraphics resolves it
+          // from labelSettings.storedGraphics after the state is restored.
+          graphicPath: data.graphicPath || null,
+          recall: data.recall,
+          magX: data.magX,
+          magY: data.magY,
           widthDots: data.widthDots || 0,
           heightDots: data.heightDots || 0,
           bytesPerRow: data.bytesPerRow || 0,
@@ -277,7 +283,10 @@ export class SerializationService {
       // constructor; bytesB64 is the JSON-only form. sourceDataUrl is also
       // sanitized in the constructor — skip it here so the unsanitized raw
       // value can't slip back in.
-      if (data.type === 'GRAPHIC' && (key === 'bytesB64' || key === 'bytes' || key === 'sourceDataUrl')) continue;
+      // graphicPath is normalized and magX/magY clamped in the constructor —
+      // skip them so a hand-edited template can't put raw values back.
+      if (data.type === 'GRAPHIC' && (key === 'bytesB64' || key === 'bytes' || key === 'sourceDataUrl'
+        || key === 'graphicPath' || key === 'recall' || key === 'magX' || key === 'magY')) continue;
       // `text` is type-checked in the RawElement constructor — skip it so a
       // hand-edited JSON file can't put a non-string back on the element and
       // break render().

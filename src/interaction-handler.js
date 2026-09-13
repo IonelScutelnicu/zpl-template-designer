@@ -9,6 +9,23 @@ import { snapRequestedToAllowed, proportionalRequestedWidth } from './utils/zplF
 import { GRAPHIC_SYMBOL_INK_RATIOS } from './elements/GraphicSymbolElement.js';
 import { DEFAULT_FONT_ID, DEFAULT_FONT_HEIGHT } from './config/constants.js';
 import { unrotateViewVector } from './canvas-renderer.js';
+import { effectiveMagnification } from './utils/storedGraphics.js';
+
+/**
+ * What to show while a recall graphic is being resized. ^XG only takes whole
+ * magnification steps, so the drag can sit on the same size for a long stretch;
+ * naming the step and the next reachable size is what makes that legible
+ * instead of looking like the handle stopped responding.
+ */
+function recallResizeBadge(element, srcW, srcH, magX, magY) {
+  const factor = magX === magY ? `${magX}x` : `${magX}x/${magY}x`;
+  const next = magX < 10 ? ` · next ${srcW * (magX + 1)}` : ' · max';
+  return {
+    text: `${factor} · ${srcW * magX}x${srcH * magY} dots${next}`,
+    x: element.x,
+    y: element.y,
+  };
+}
 
 // Resize handles in visual order, clockwise from the top-left corner. Used to
 // map a handle onto the one that sits where it *appears* under a rotated view.
@@ -543,6 +560,7 @@ export class InteractionHandler {
     }
 
     this.renderer.clearSmartGuides();
+    this.renderer.clearResizeBadge();
     if ((this.isDragging || this.isResizing) && this.dragElement) {
       if (this.isDragging && this.dragGroup && this.dragGroup.length > 1) {
         if (this.callbacks.onGroupTransformCancel) {
@@ -928,6 +946,42 @@ export class InteractionHandler {
             this.dragElement.width = Math.round(newHeight);
             this.dragElement.thickness = Math.round(newWidth);
           }
+        } else if (this.dragElement.type === 'GRAPHIC' && this.dragElement.graphicPath) {
+          // A recall graphic can only be scaled in whole magnification steps —
+          // ^XG takes an integer 1-10 per axis — so the drag snaps to them, the
+          // same way a barcode drag snaps to the ^BY module width. The steps are
+          // the size of the whole stored bitmap, so for anything but a tiny
+          // graphic most of the drag lands on the same magnification; the badge
+          // below is what stops that reading as a dead handle.
+          const { magX: curX, magY: curY } = effectiveMagnification(this.dragElement);
+          const srcW = this.dragElement.srcWidthDots || Math.round(this.dragElement.widthDots / curX) || 0;
+          const srcH = this.dragElement.srcHeightDots || Math.round(this.dragElement.heightDots / curY) || 0;
+          if (srcW > 0 && srcH > 0) {
+            const magX = clampNumber(Math.round(newWidth / srcW), 1, 10);
+            const magY = this.dragElement.aspectLocked !== false
+              ? magX
+              : clampNumber(Math.round(newHeight / srcH), 1, 10);
+            this.dragElement.magX = magX;
+            this.dragElement.magY = magY;
+            this.dragElement.widthDots = srcW * magX;
+            this.dragElement.heightDots = srcH * magY;
+            // Both axes quantize, so the origin computed above — which anchored
+            // the opposite edge against the *unsnapped* drag size — no longer
+            // lines up. Re-pin it, exactly as the barcode branch does after
+            // snapping to whole ^BY multipliers; without this a top/left handle
+            // slides the element instead of resizing it against a fixed corner.
+            if (this.resizeHandle.includes('l')) {
+              this.dragElement.x = Math.max(this.minOriginX(this.dragElement),
+                Math.round(this.resizeStartX + this.resizeStartWidth - this.dragElement.widthDots));
+            }
+            if (this.resizeHandle.includes('t')) {
+              this.dragElement.y = Math.max(this.minOriginY(this.dragElement),
+                Math.round(this.resizeStartY + this.resizeStartHeight - this.dragElement.heightDots));
+            }
+            // syncRecallGraphics keys its rebuild on the magnification.
+            this.dragElement._recallKey = null;
+            this.renderer?.setResizeBadge?.(recallResizeBadge(this.dragElement, srcW, srcH, magX, magY));
+          }
         } else if (this.dragElement.type === 'GRAPHIC') {
           // Live preview: bump widthDots/heightDots; the renderer scales the
           // existing ImageData to match. Re-rasterization happens once on
@@ -1077,6 +1131,7 @@ export class InteractionHandler {
       this.isResizing = false;
       this.resizeHandle = null;
       this.renderer.clearSmartGuides();
+      this.renderer.clearResizeBadge();
       if (this._aspectLockBrokenByShift && this.dragElement &&
           (this.dragElement.type === 'GRAPHIC' || this.dragElement.type === 'CIRCLE')) {
         this.dragElement.aspectLocked = false;
@@ -1553,9 +1608,12 @@ export class InteractionHandler {
     const bw = bounds.width;
     const bh = bounds.height;
 
-    // GRAPHIC supports resize handles only when editable (has a source image
-    // we can re-rasterize). Parsed/opaque graphics show no handles.
-    if (element.type === 'GRAPHIC' && (!element.isEditable || !element.isEditable())) {
+    // GRAPHIC supports resize handles when it is editable (has a source image
+    // we can re-rasterize) or is a recall the store has resolved (the drag
+    // changes its magnification). Parsed/opaque graphics show no handles.
+    if (element.type === 'GRAPHIC'
+      && !(element.isEditable && element.isEditable())
+      && !(element.isResolvedRecall && element.isResolvedRecall())) {
       return null;
     }
 

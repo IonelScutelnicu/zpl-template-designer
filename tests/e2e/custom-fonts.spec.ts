@@ -82,7 +82,9 @@ test.describe('Custom fonts', () => {
       const wrapped = parser.parse(
         '~DYE:TEST,A,T,4,,0001\r\nFFAB\n^XA\n^CWM,E:TEST.TTF\n^XZ'
       ).labelSettings.customFonts[0];
-      // Non-font content before ^XA imports silently, as it did before ~DY support.
+      // Non-font content before ^XA imports silently. The ~DY here is a format
+      // this build skips; the ~DG is read into graphic storage (see
+      // stored-graphics.spec.ts) and contributes no element and no warning.
       const noise = parser.parse(
         '~DYE:LOGO,B,P,100,,ABCD\n~DGR:IMG.GRF,8,1,FFFF\n^XA\n^FO10,10^GB50,50,2^FS\n^XZ'
       );

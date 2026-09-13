@@ -393,6 +393,7 @@ export function emittedFootprint(element) {
         ? { width: num(element.width), height: num(element.width) }
         : { width: num(element.width), height: num(element.height) };
     case 'GRAPHIC':
+      if (element.graphicPath && element.recallAnchorPending) return { width: 0, height: 0 };
       // Rotation is baked into the bitmap bytes at emit, so a R/B graphic
       // occupies the swapped extent. (The emitted raster width is padded up to
       // a byte boundary; that padding is ignored here, so a right-justified

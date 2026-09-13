@@ -20,6 +20,7 @@ A visual, browser-based editor for creating Zebra Programming Language (ZPL) lab
 - **Google Drive integration** — connect a Drive folder, open private templates, and save changes back
 - **Placeholders** — mix literal text with `%name%` placeholders in any element's content (`Price: %price%`); exported ZPL keeps the placeholders for your templating system, while the canvas and Labelary preview render sample values from the Preview Data panel. Insert one from the **% Insert** button on the Content field, or type `%` and pick from autocomplete
 - **Resident Zebra fonts** — scalable Font 0 and all 15 resident bitmap fonts A–H and P–V, with each bitmap font constrained to Zebra's [documented height/width magnification grid](https://docs.zebra.com/us/en/printers/software/zpl-pg/fonts-and-barcodes/font-matrices.html). P–V are the same CG Triumvirate Bold Condensed face as Font 0 at fixed cell sizes, so they preview through Font 0's calibrated substitute rather than a bundled font file. Zebra's 6 dot/mm matrix does not list P–V, so verify support on the target printer and firmware at that density
+- **Stored graphics** — the label's graphic storage (`~DG`), recalled by name with `^XG` or `^IM` instead of inlining the same logo as `^GF` bytes on every element. Upload an image to store it, or import a label that only recalls one and attach a preview image later. Exported ZPL carries just the recall command; the `~DG` that installs the image on the printer is downloaded per graphic
 - **Custom fonts** — register custom ZPL fonts via `^CW` commands. Upload a TTF to embed it, or point at a printer-resident font and attach a preview file later — attaching only feeds the canvas and Labelary previews, the exported ZPL keeps just the `^CW` mapping. Up to 10 MB per font; over 2 MB the canvas still shows the real face but the font is too large for the Labelary preview
 - **Print settings** — orientation, mirror, media tracking (`^MN`, incl. continuous media with `^LL`), darkness, speed, home position, label top, and print quantity controls (`^PQ`)
 - **ZPL warnings** — Labelary API linter warnings with element-level attribution
@@ -88,6 +89,20 @@ Position (X, Y), diameter, thickness, color (B/W), reverse print.
 ### Image (Graphic Field)
 
 Position (X, Y), width, height, threshold, orientation, encoding format (ASCII hex / Base64), aspect ratio lock, reverse print.
+
+An Image element can instead **recall a stored graphic**: pick one in the Source dropdown and the
+element emits `^XG` (magnification 1-10 per axis) or `^IM` (1:1, no sizing parameters) rather than
+inlining `^GF` bytes. "Move to storage" converts an inline image into a stored one and opens the
+Graphics panel on it; "Inline on this element" converts it back. Neither needs the original file —
+the bitmap travels with the graphic, so a stored image can always be brought back inline, including
+on a template someone else sent you.
+
+Conversions preserve rotation and magnification. The Graphics panel opens beside the canvas,
+shows how many elements use each image, and provides **Rename**, **Replace image**, **Place on label**,
+and **Download install ZPL** actions. **Image attached** means the editor has the image; it does not
+verify installation on the printer. Scale controls show the printed size in dots and millimetres.
+Imported recalls without a drive keep the printer's R:, E:, B:, A: search order. Install downloads
+for a drive-free entry use R:.
 
 ## Views
 
@@ -229,6 +244,7 @@ The application uses a modular architecture for maintainability and testability:
 - `src/ui/PropertyListenersManager.js` — Property change event handling
 - `src/ui/HistoryPanel.js` — History panel UI and navigation
 - `src/ui/CustomFontsManager.js` — Custom font management UI
+- `src/ui/StoredGraphicsManager.js` — Graphic storage management UI (`~DG` images recalled by `^XG`/`^IM`)
 - `src/ui/FontPicker.js` — Specimen-row font dropdown shared by `^CF` and the element override
 - `src/ui/ContextMenu.js` — Canvas context menu actions
 - `src/ui/WarningsPanelRenderer.js` — ZPL warning rendering and attribution
@@ -256,6 +272,7 @@ The application uses a modular architecture for maintainability and testability:
 - `src/utils/barcodeGeometry.js` — bwip-js-backed barcode geometry, symbology maps, defaults
 - `src/vendor/bwip-js.mjs`, `src/vendor/bwipp.mjs` — vendored bwip-js (barcode encoder)
 - `src/utils/graphicField.js` — Bitmap encoding, rotation, and image conversion utilities
+- `src/utils/storedGraphics.js` — Graphic storage: path normalization, `~DG` encoding, and recall-element resolution
 - `templates/index.js` — Registry for curated gallery templates
 - `embed/zpl-designer-embed.js` — Dependency-free SDK for embedding the editor in host apps (see docs/EMBEDDING.md)
 - `embed/demo.html` — Live embed demo / Playwright host fixture
