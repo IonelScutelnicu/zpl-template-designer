@@ -882,6 +882,7 @@ function buildBwipOptions(element, data) {
       }
     }
   } else if (symbology === 'DATAMATRIX') {
+    opts.zpltext = true;
     // ^BX's c/r force the symbol size. bwip takes the pair as a single "rows x columns"
     // version string and derives square vs rectangular from it; a=2 on its own asks for
     // a rectangular auto-size. A pair that isn't a valid Data Matrix size, or is too
@@ -1234,6 +1235,10 @@ export function getBarcodeGeometry(element, previewData = {}) {
   }
   const opts = buildBwipOptions(element, data);
   const symbology = resolveSymbology(element);
+  // An invalid ^BX quality prints no symbol; it must not silently become ECC 200.
+  if (symbology === 'DATAMATRIX' && ![0, 50, 80, 100, 140, 200].includes(Number(element.quality ?? 200))) {
+    return { kind: 'empty' };
+  }
   // A fixed ^B7 rectangle cannot grow to accommodate excess data. bwip silently
   // increases rows, whereas the printer leaves an overflowing field blank.
   if (symbology === 'PDF417' && element.columns > 0 && opts.rows > 0

@@ -87,3 +87,19 @@ guarded by a regression test that fails if the patch is missing.
   rows with tall linear bars, so uniform row scaling cannot reproduce it.
 - **Guard tests:** `tests/e2e/zebra-command-parity.spec.ts`, cases `032-br`
   and `033-br`, compare against the original Labelary references.
+
+## 5. Data Matrix final Text triplet
+
+- **File:** `bwipp.mjs`, `bwipp_datamatrix` (source refs `//#25240`, `//#25706`).
+- **Change:** the opt-in `zpltext` option retains complete Text triplets when
+  exactly one codeword remains and re-encodes the last ASCII character in that
+  slot, without an explicit unlatch. This also covers a final character whose
+  shift value is already part of the last triplet.
+- **Why:** the Labelary reference for `{uid_barcode}` uses this ending and fits
+  in 16×16 modules. Stock bwip-js backs up to an earlier character boundary,
+  emits an unlatch and three ASCII characters, and grows the symbol to 18×18.
+- **Scope:** only Text endings that fill the symbol with one ASCII codeword.
+  Forced sizes with spare capacity retain the explicit unlatch. The option is
+  off by default and enabled by the application's Data Matrix geometry path.
+- **Guard test:** `tests/e2e/datamatrix-encoder.spec.ts` compares every module
+  against codewords decoded from the reference, including forced-size cases.

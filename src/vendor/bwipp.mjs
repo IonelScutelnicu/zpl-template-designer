@@ -24317,6 +24317,7 @@ function bwipp_datamatrix() {
     $_.parse = false; //#25238
     $_.parsefnc = false; //#25239
     $_.c40headerlength = -1; //#25240
+    $_.zpltext = false; // PATCHED(zebra-zpl-dm-text): retain a final Text triplet when one ASCII codeword fits.
     $_.raw = false; //#25241
     $_.dmre = false; //#25242
     $k[$j++] = null; //#25253
@@ -25165,6 +25166,26 @@ function bwipp_datamatrix() {
                 $_.p = _G8.length + $_.p; //#25677
                 $_.i = $_.i + 1; //#25678
             } //#25678
+            // PATCHED(zebra-zpl-dm-text): ^BX can finish Text with one implicit
+            // ASCII codeword, even when the last character spans two Text values.
+            // Keep the complete triplets (including its shift) and re-encode that
+            // final character in the single remaining slot instead of backing up
+            // to an earlier character boundary and growing the symbol.
+            if ($_.zpltext && !$_.done && $_.mode == $_.datamatrix_T &&
+                    $_.i == $_.msglen && $_.p % 3 == 1 &&
+                    $get($_.msg, $_.i - 1) >= 0 && $get($_.msg, $_.i - 1) < 128) {
+                $k[$j++] = $_.j + (~~($_.p / 3)) * 2;
+                $_.getnumremcws();
+                if ($k[--$j] == 1) {
+                    $k[$j++] = $geti($_.ctxvals, 0, $_.p - 1);
+                    $_.CTXvalstocws();
+                    $_.addtocws();
+                    $k[$j++] = $get($_.Avals, $get($_.msg, $_.i - 1));
+                    $_.addtocws();
+                    $_.mode = $_.datamatrix_A;
+                    $_.done = true;
+                }
+            }
             if (!$_.done) { //#25706
                 for (;;) { //#25689
                     if (($_.p % 3) == 0) { //#25686
