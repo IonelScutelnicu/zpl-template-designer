@@ -442,12 +442,21 @@ export function ftAnchorOffset(element, defaults, measureInput) {
 export function foJustifyOffsetX(element, defaults, measureInput) {
   if (!isRightJustified(element)) return 0;
   if (TEXT_TYPES.has(element.type)) {
-    // Same limits as the ^FT anchor: rotation N, no block, no placeholder whose
-    // downstream substitution would move the measured edge.
-    if (rotationOf(element) !== 'N' || BLOCK_TYPES.has(element.type)) return null;
+    // Blocks anchor the far edge of the BLOCK rather than of the ink; nothing pins that.
+    if (BLOCK_TYPES.has(element.type)) return null;
+    const rot = rotationOf(element);
+    // ^FP puts the run on another axis entirely (measured: a rotated ^FPV field
+    // justifies along y, not x), and only rotation N's legacy path is calibrated.
+    if (rot !== 'N' && normalizePrintDirection(element.printDirection) !== 'H') return null;
+    // R and B lay the glyph-height axis along x, so the field's right edge is one
+    // cell height from the origin — no measurement, no content dependency.
+    if (rot === 'R' || rot === 'B') return textFieldExtents(element, defaults).linesExtent;
+    // No placeholder whose downstream substitution would move the measured edge.
     if (hasDynamicContent(element)) return null;
     const advance = advanceWidthFor(element, defaults, measureInput);
-    return advance === null ? null : Math.ceil(advance);
+    if (advance === null) return null;
+    // I is measured one dot short of N's advance on Labelary.
+    return rot === 'I' ? Math.ceil(advance) - 1 : Math.ceil(advance);
   }
   if (element.type === 'GRAPHICSYMBOL') {
     return rotationOf(element) === 'N' ? graphicSymbolRightExtent(element.width) : null;

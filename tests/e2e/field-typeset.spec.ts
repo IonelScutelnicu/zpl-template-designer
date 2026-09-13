@@ -460,6 +460,55 @@ test.describe('^FT field typeset — text', () => {
         expect(by['^FT300,400^A0B,30,30^FDWidget^FS'].x).toBe(278);
     });
 
+    // ^FO z=1 puts the field's RIGHT EDGE on the coordinate, and which extent that
+    // edge is measured along depends on the rotation: N/I read the advance, while R
+    // and B lay the glyph-height axis on x and read one cell height instead. All four
+    // measured on Labelary against ^AE,18,10 (font E snaps to a 28x15 cell, advance 20).
+    test('backs up a right-justified ^FO by the x extent of each rotation', async ({ page }) => {
+        const r = await page.evaluate(async () => {
+            const { ZPLParser } = await import('/src/services/ZPLParser.js');
+            const { SerializationService } = await import('/src/services/SerializationService.js');
+            const parser = new ZPLParser();
+            const serializer = new SerializationService();
+            const sources = [
+                '^FWR,0^FO50,10^AE,18,10^FD01234H56789^FS',
+                '^FWR,1^FO110,10^AE,18,10^FD01234I56789^FS',
+                '^FWR,2^FO170,10^AE,18,10^FD01234J56789^FS',
+                '^FWB,0^FO230,10^AE,18,10^FD01234K56789^FS',
+                '^FWB,1^FO290,10^AE,18,10^FD01234L56789^FS',
+                '^FWB,2^FO350,10^AE,18,10^FD01234M56789^FS',
+                '^FWN,1^FO300,100^AE,18,10^FD012^FS',
+                '^FWI,1^FO300,100^AE,18,10^FD012^FS',
+            ];
+            return sources.map((src) => {
+                const data: any = parser.parse('^XA' + src + '^XZ').elements[0];
+                const el: any = serializer.createElementFromData(data);
+                return { src, x: data?.x, y: data?.y, justify: data?.fieldJustify, out: el.render('0', 20, 0) };
+            });
+        });
+
+        const x = Object.fromEntries(r.map((row: any) => [row.src, row.x]));
+        // z=0 and z=2 (auto, collapsed to left) leave the coordinate alone.
+        expect(x['^FWR,0^FO50,10^AE,18,10^FD01234H56789^FS']).toBe(50);
+        expect(x['^FWR,2^FO170,10^AE,18,10^FD01234J56789^FS']).toBe(170);
+        expect(x['^FWB,0^FO230,10^AE,18,10^FD01234K56789^FS']).toBe(230);
+        expect(x['^FWB,2^FO350,10^AE,18,10^FD01234M56789^FS']).toBe(350);
+        // R and B back up one cell height (28), whatever the text.
+        expect(x['^FWR,1^FO110,10^AE,18,10^FD01234I56789^FS']).toBe(82);
+        expect(x['^FWB,1^FO290,10^AE,18,10^FD01234L56789^FS']).toBe(262);
+        // N backs up the full advance; I lands one dot short of it.
+        expect(x['^FWN,1^FO300,100^AE,18,10^FD012^FS']).toBe(240);
+        expect(x['^FWI,1^FO300,100^AE,18,10^FD012^FS']).toBe(241);
+
+        for (const row of r) {
+            const justified = /\^FW.,1\^/.test(row.src);
+            expect(row.justify, `${row.src} justification`).toBe(justified ? 'R' : undefined);
+            // Emit is the exact inverse: the right edge lands back on the source coordinate.
+            const origin = row.src.match(/\^FO[\d,]+/)![0];
+            expect(row.out.startsWith(justified ? `${origin},1` : origin), `round-trip of ${row.src}`).toBe(true);
+        }
+    });
+
     test('measures an escaped %% as the one percent the field data carries', async ({ page }) => {
         const r = await page.evaluate(async () => {
             const { TextElement } = await import('/src/elements/TextElement.js');
