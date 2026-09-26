@@ -61,12 +61,14 @@ export function supportsFieldTypeset(type, element, defaults, measureInput) {
   }
 
   if (type === 'QRCODE') {
-    // Only QR and Data Matrix are measured, and only at rotation N: a rotated
-    // matrix symbol is its own case and nothing pins it here.
+    // Only QR and Data Matrix are measured: Data Matrix at all four rotations,
+    // QR at N only — its firmware lift is not pinned for a rotated symbol.
     if (element?.fieldJustify === 'R') return false;
-    if ((element?.orientation || 'N') !== 'N') return false;
+    const orientation = element?.orientation || 'N';
     const sym = element?.symbology || 'QR';
-    return !hasDynamicContent(element) && (sym === 'QR' || sym === 'DATAMATRIX');
+    if (hasDynamicContent(element)) return false;
+    if (sym === 'DATAMATRIX') return ['N', 'R', 'I', 'B'].includes(orientation);
+    return sym === 'QR' && orientation === 'N';
   }
 
   if (type === 'BARCODE') {
@@ -342,12 +344,14 @@ function qrFtModuleOffset(rows) {
 }
 
 /**
- * ^FO -> ^FT offset for a matrix symbol at rotation N, in dots.
+ * ^FO -> ^FT offset for a matrix symbol, in dots.
  *
  * Measured against Labelary:
  *   QR v1        drop = modules*magnification + 3*magnification + 10
  *   QR v2        drop = modules*magnification + 7*magnification + 10
- *   Data Matrix  drop = the symbol height, outright
+ *   Data Matrix  the upright bottom-left corner, which the spec keeps "fixed with
+ *                respect to the contents of the field" — the same rotation table
+ *                as a 1D barcode, over the upright symbol width and height
  *
  * The QR terms are firmware artifacts pinned by measurement. The base lift is
  * three modules, the encoded version growth supplies the quiet-zone correction,
@@ -356,9 +360,17 @@ function qrFtModuleOffset(rows) {
 function matrixFtOffset(element, previewData) {
   const geom = getBarcodeGeometry(element, previewData || {});
   if (geom.kind !== 'matrix') return null;
-  const { my } = matrixModuleDots(element);
+  const { mx, my } = matrixModuleDots(element);
   const height = geom.rows * my;
-  if ((element.symbology || 'QR') === 'DATAMATRIX') return { dx: 0, dy: height };
+  if ((element.symbology || 'QR') === 'DATAMATRIX') {
+    const width = geom.cols * mx;
+    switch (element.orientation || 'N') {
+      case 'R': return { dx: 0, dy: 0 };
+      case 'I': return { dx: width, dy: 0 };
+      case 'B': return { dx: height, dy: width };
+      default: return { dx: 0, dy: height };
+    }
+  }
   const mag = Number(element.magnification) || 5;
   return { dx: 0, dy: height + qrFtModuleOffset(geom.rows) * mag + QR_FO_Y_OFFSET_DOTS };
 }
@@ -512,7 +524,8 @@ export function fieldOriginCommand(element, defaults, measureInput) {
  */
 function fieldOriginFloor(data) {
   if (TEXT_TYPES.has(data.type) || data.type === 'GRAPHICSYMBOL') return null;
-  if (data.type === 'BARCODE') {
+  // Data Matrix clamps like a linear barcode (measured: B floors x, I clips).
+  if (data.type === 'BARCODE' || data.symbology === 'DATAMATRIX') {
     switch (data.orientation || 'N') {
       case 'N': return { y: 0 };
       case 'B': return { x: 0 };
@@ -520,7 +533,6 @@ function fieldOriginFloor(data) {
     }
   }
   if (data.type === 'QRCODE') {
-    if ((data.symbology || 'QR') === 'DATAMATRIX') return { y: 0 };
     const mag = Number(data.magnification) || 5;
     const geom = getBarcodeGeometry(data, {});
     const moduleOffset = geom.kind === 'matrix'

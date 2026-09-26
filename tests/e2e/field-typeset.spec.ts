@@ -825,6 +825,30 @@ test.describe('^FT field typeset — barcodes', () => {
         expect(r[1].y).toBe(300 - 202);
     });
 
+    // Measured on Labelary: the anchor is the upright symbol's bottom-left at every
+    // rotation, so an 18x18 symbol at h=7 (126 dots) lands on these top-lefts, and
+    // off-label B clamps x while I clips.
+    test('anchors Data Matrix at every rotation', async ({ page }) => {
+        const r = await page.evaluate(async () => {
+            const { ZPLParser } = await import('/src/services/ZPLParser.js');
+            const { SerializationService } = await import('/src/services/SerializationService.js');
+            const parser = new ZPLParser();
+            const serializer = new SerializationService();
+            const sources = ['N', 'R', 'I', 'B'].map((o) => `^FT200,300^BX${o},7,200^FDD@5BBLQZJNBNDSAAA6J^FS`)
+                .concat('^FT20,20^BXB,5,200^FDD@5BBLQZJNBNDSAAA6J^FS', '^FT20,300^BXI,5,200^FDD@5BBLQZJNBNDSAAA6J^FS');
+            return sources.map((src) => {
+                const data = parser.parse('^XA' + src + '^XZ').elements[0];
+                const el: any = serializer.createElementFromData(data);
+                return { src, positionType: data?.positionType, x: data?.x, y: data?.y, out: el.render() };
+            });
+        });
+        expect(r.map(({ x, y }) => [x, y])).toEqual([[200, 174], [200, 300], [74, 300], [74, 174], [0, -70], [-70, 300]]);
+        for (const row of r.slice(0, 4)) {
+            expect(row.positionType, `${row.src} anchored`).toBe('FT');
+            expect(row.out.startsWith('^FT200,300'), `anchor round-trip of ${row.src}`).toBe(true);
+        }
+    });
+
     test('accounts for version growth when importing an ^FT QR code', async ({ page }) => {
         const r = await page.evaluate(async () => {
             const { ZPLParser } = await import('/src/services/ZPLParser.js');
@@ -894,10 +918,6 @@ test.describe('^FT field typeset — barcodes', () => {
                 rotJustifiedText: parse('^FT100,200,1^A0R,30,30^FDHello^FS'),
                 // Right-justified barcode: not measured.
                 justifiedBarcode: parse('^FT100,300,1^BY2,3^BCN,100,N,N,N^FD12345^FS'),
-                // A rotated matrix symbol is its own case. ^BQ's orientation
-                // slot is normal-only per Zebra, so this uses ^BX, which has a
-                // real one.
-                rotatedMatrix: parse('^FT100,300^BXR,6,200^FDHELLO^FS'),
                 // A 2D symbology with no measurement at all.
                 pdf417: parse('^FT100,300^B7N,2,10,5,20,N^FDHELLO^FS'),
                 // These anchors depend on the runtime value, while exported
@@ -913,8 +933,6 @@ test.describe('^FT field typeset — barcodes', () => {
         expect(r.rotJustifiedText.y).toBe(200);
         expect(r.justifiedBarcode.positionType).toBeUndefined();
         expect(r.pdf417.positionType).toBeUndefined();
-        expect(r.rotatedMatrix.positionType).toBeUndefined();
-        expect(r.rotatedMatrix.y).toBe(300);
         expect(r.dynamicText.positionType).toBeUndefined();
         expect(r.dynamicBarcode.positionType).toBeUndefined();
         expect(r.dynamicQr.positionType).toBeUndefined();
