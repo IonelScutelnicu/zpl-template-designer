@@ -66,10 +66,32 @@ function databarGtin13(data) {
   return d.length >= 13 ? d.slice(0, 13) : d.padStart(13, '0');
 }
 
+// Fixed-length GS1 AIs (AI -> data length); any other AI runs to the end of the data.
+const GS1_FIXED_AI = { '00': 18, '01': 14, '02': 14, '11': 6, '12': 6, '13': 6, '15': 6, '16': 6, '17': 6, '20': 2 };
+
+/** `0112345678901231` -> `(01)12345678901231`, or null when the string doesn't split. */
+function bracketElementString(digits) {
+  let out = '';
+  for (let i = 0; i < digits.length;) {
+    const ai2 = digits.slice(i, i + 2);
+    // 31nn-36nn (measures) and 410-415 (locations) are fixed too.
+    const ai = /^3[1-6]/.test(ai2) ? digits.slice(i, i + 4) : /^41[0-5]/.test(digits.slice(i, i + 3)) ? digits.slice(i, i + 3) : ai2;
+    const length = GS1_FIXED_AI[ai] ?? (ai.length === 4 ? 6 : ai.length === 3 ? 13 : digits.length - i - ai.length);
+    const value = digits.slice(i + ai.length, i + ai.length + length);
+    if (value.length !== length || !length) return null;
+    out += `(${ai})${value}`;
+    i += ai.length + length;
+  }
+  return out || null;
+}
+
 export function databarBwipText(element, data = '') {
   if (element.databarType === 'upca') return String(data).replace(/\D/g, '').slice(0, 11).padStart(11, '0');
   if (element.databarType === 'expanded') {
-    return data.includes('(') ? data : `(01)${databarGtin13(data)}`;
+    if (data.includes('(')) return data;
+    // Unbracketed data is the GS1 element string itself: measured, Labelary prints
+    // `^BRN,6,2,2,100^FD0112345678901231` bar-for-bar as bwip's (01)12345678901231.
+    return (/^\d+$/.test(data) && bracketElementString(data)) || `(01)${databarGtin13(data)}`;
   }
   return `(01)${databarGtin13(data)}`;
 }

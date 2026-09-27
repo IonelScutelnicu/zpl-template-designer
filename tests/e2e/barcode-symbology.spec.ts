@@ -2125,6 +2125,9 @@ test.describe('Barcode symbology', () => {
                 stacked2H: height('stacked', '0001234567890'),        // 14 * 5
                 stackedomniH: height('stackedomni', '0001234567890'), // 72 * 5
                 expandedKind: expandedGeom.kind,
+                // Unbracketed Expanded data is the element string itself (measured on Labelary).
+                unbracketedSame: JSON.stringify(geo.getBarcodeGeometry(make('expanded', '01000123456789053103001234')))
+                    === JSON.stringify(geo.getBarcodeGeometry(make('expanded', '(01)00012345678905(3103)001234'))),
                 type: omniParsed?.type,
                 sym: omniParsed?.symbology,
                 dbType: omniParsed?.databarType,
@@ -2148,6 +2151,7 @@ test.describe('Barcode symbology', () => {
         expect(r.stacked2H).toBe(70);         // 14 * 5
         expect(r.stackedomniH).toBe(360);     // 72 * 5
         expect(r.expandedKind).toBe('linear');
+        expect(r.unbracketedSame).toBe(true);
         expect(r.type).toBe('QRCODE');
         expect(r.sym).toBe('GS1DATABAR');
         expect(r.dbType).toBe('omni');
