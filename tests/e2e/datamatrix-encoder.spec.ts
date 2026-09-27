@@ -101,3 +101,20 @@ test('Data Matrix pads a two-value C40/Text ending with Shift 1 (vendor patch gu
     });
     expect(same).toEqual([true, true]);
 });
+
+// Codewords decoded from Labelary: `x|ABCDEFGH` encodes x in ASCII and latches C40
+// (230) at `|`; stock bwipp's one-character-longer look-ahead latched at `x`.
+test('Data Matrix latches C40 where Zebra does (vendor patch guard)', async ({ page }) => {
+    await page.goto('/');
+    const same = await page.evaluate(async () => {
+        const [{ getBarcodeGeometry }, { default: bwip }] = await Promise.all([
+            import('/src/utils/barcodeGeometry.js'), import('/src/vendor/bwip-js.mjs'),
+        ]);
+        const codewords = [121, 230, 16, 239, 96, 82, 115, 141, 254, 73];
+        const geom: any = getBarcodeGeometry({ type: 'QRCODE', symbology: 'DATAMATRIX', content: 'x|ABCDEFGH', quality: 200, moduleSize: 4 } as any);
+        const reference = bwip.raw({ bcid: 'datamatrix', raw: true,
+            text: codewords.map(cw => `^${String(cw).padStart(3, '0')}`).join('') })[0];
+        return JSON.stringify(geom.pixs) === JSON.stringify(reference.pixs);
+    });
+    expect(same).toBe(true);
+});

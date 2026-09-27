@@ -24865,7 +24865,9 @@ function bwipp_datamatrix() {
                     var _Bu = $k[--$j]; //#25514
                     var _Bv = $k[--$j]; //#25514
                     $_[_Bv] = _Bu; //#25514
-                    if ($_.k >= 4) { //#25526
+                    // PATCHED(zebra-zpl-dm-lookahead): Zebra decides once four characters are
+                    // processed (ISO 16022 Annex P "at least four"); stock bwipp waits for five.
+                    if ($_.k >= ($_.zpltext ? 3 : 4)) { //#25526
                         var _C2 = $a([$_.cc, $_.tc, $_.xc, $_.ec, $_.bc]); //#25516
                         var _C8 = true; //#25516
                         for (var _C3 = 0, _C4 = _C2.length; _C3 < _C4; _C3++) { //#25516

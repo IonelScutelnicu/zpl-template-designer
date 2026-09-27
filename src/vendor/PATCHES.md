@@ -120,3 +120,21 @@ guarded by a regression test that fails if the patch is missing.
   patch 5, and full triplets are unchanged. Off unless `zpltext` is set.
 - **Guard test:** `tests/e2e/datamatrix-encoder.spec.ts` →
   "Data Matrix pads a two-value C40/Text ending with Shift 1 (vendor patch guard)".
+
+## 7. Data Matrix look-ahead after four characters
+
+- **File:** `bwipp.mjs`, `bwipp_datamatrix` `lookup` (source ref `//#25526`), marked
+  `PATCHED(zebra-zpl-dm-lookahead)`.
+- **Change:** under `zpltext`, the in-data mode decision runs once four characters
+  have been processed (`k >= 3`) instead of five (`k >= 4`).
+- **Why:** ISO/IEC 16022 Annex P decides after "at least four data characters";
+  Zebra follows that, and stock bwipp's extra character makes it latch C40/Text
+  earlier than the printer. A port of the look-ahead run over 22 strings measured
+  on Labelary fixes three (two real shipping payloads and `x|ABCDEFGH`) and breaks
+  none; the Example11 and posteit Data Matrix symbols now match codeword for codeword.
+- **Scope:** every Data Matrix drawn by the application (the geometry path sets
+  `zpltext`); stock calls are unchanged.
+- **Guard test:** `tests/e2e/datamatrix-encoder.spec.ts` →
+  "Data Matrix latches C40 where Zebra does (vendor patch guard)". End-of-data
+  decisions still differ in places (e.g. `A|Somecorp`: Zebra latches Text one
+  character later); no single cost rule fitted all 22 measured strings.
