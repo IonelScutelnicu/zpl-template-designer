@@ -178,3 +178,18 @@ test('Manage Graphics reopens a collapsed fullscreen panel in dark mode', async 
   await expect(page.locator('#label-canvas')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('graphics-fullscreen-dark.png') });
 });
+
+// ZB64 covers ~DG as it does ^GF; Labelary prints a :Z64: download recalled by ^XG.
+for (const payload of [':Z64:eJz73+CgIMDBwgQADgIB/g==', ':B64:/4BAIBAIBAI=']) {
+  test(`decodes a ~DG ${payload.slice(0, 5)} download`, async ({ page }) => {
+    await page.goto('/?e2e=1');
+    const result = await page.evaluate(async (zpl) => {
+      // @ts-ignore Browser-native module paths.
+      const { ZPLParser } = await import('/src/services/ZPLParser.js');
+      const parsed = new ZPLParser().parse(zpl);
+      const source = parsed.labelSettings.storedGraphics?.[0]?.source;
+      return { warnings: parsed.warnings.length, data: source?.data, heightDots: source?.heightDots };
+    }, `~DGE:LOGO.GRF,8,1,${payload}\n^XA^FO0,0^XGE:LOGO.GRF,1,1^FS^XZ`);
+    expect(result).toEqual({ warnings: 0, data: '/4BAIBAIBAI=', heightDots: 8 });
+  });
+}

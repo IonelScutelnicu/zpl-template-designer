@@ -1,4 +1,4 @@
-import { bitmapToImageData, bytesToAcsHex, hexToBytes } from './graphicField.js';
+import { b64WithCrcToBytes, bitmapToImageData, bytesToAcsHex, hexToBytes, z64ToBytes } from './graphicField.js';
 import { bytesToBase64 } from './customFonts.js';
 
 // Graphic storage: the ~DG images a label holds, recalled by ^XG / ^IM.
@@ -238,5 +238,8 @@ export function decodeDownloadGraphicData(payload, bytesPerRow, totalBytes, acsT
   if (!trimmed) return null;
   const plain = hexToBytes(trimmed);
   if (plain) return plain;
+  // ZB64 covers ~DG as it does ^GF; Labelary prints a :Z64: download.
+  const encoded = b64WithCrcToBytes(trimmed) || z64ToBytes(trimmed);
+  if (encoded) return encoded.bytes;
   return acsToBytes(trimmed, bytesPerRow, totalBytes);
 }
