@@ -312,14 +312,16 @@ class MaxiCodeSymbology extends QRSymbology {
   }
 
   parse(parser, group, token, fdToken, hasReverse, fhToken) {
-    const rawMode = ((token.params.split(',')[0]) || '4').trim();
+    // ^BD's m defaults to 2, and so does a value outside 2-6: measured on Labelary, a
+    // bare ^BD, ^BD7 and ^BD2 print the same symbol (^BD4 does not).
+    const rawMode = (token.params.split(',')[0] || '').trim();
     return {
       type: 'QRCODE',
       symbology: 'MAXICODE',
       x: group.x,
       y: group.y,
       ...fieldPayload(parser, fdToken, fhToken),
-      maxicodeMode: ['2', '3', '4', '5', '6'].includes(rawMode) ? rawMode : '4',
+      maxicodeMode: ['2', '3', '4', '5', '6'].includes(rawMode) ? rawMode : '2',
       reverse: hasReverse,
     };
   }

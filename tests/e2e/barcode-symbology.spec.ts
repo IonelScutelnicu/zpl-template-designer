@@ -2231,12 +2231,12 @@ test.describe('Barcode symbology', () => {
             // still encode to a symbol on canvas (synthesised SCM), not a placeholder.
             const postal2: any = geo.getBarcodeGeometry(make('2'));
             const postal3: any = geo.getBarcodeGeometry(make('3'));
-            // Modes 2/3 read the ^FD as fixed-width SCM fields: 9-digit (mode 2) /
-            // 6-char (mode 3) postcode + 3-digit country + 3-digit service class +
-            // message, re-joined with GS for bwip (matches the Labelary primary encoding).
+            // Modes 2/3 read the ^FD as fixed-width SCM fields: 3-digit service class +
+            // 3-digit country + 9-digit (mode 2) / 6-char (mode 3) postcode + message,
+            // re-joined with GS for bwip (matches the Labelary primary encoding).
             const GS = '\x1d';
-            const scm2 = maxicodeScmText('152382802840001Test message', 2);
-            const scm3 = maxicodeScmText('ABC123840001Test message', 3);
+            const scm2 = maxicodeScmText('001840152382802Test message', 2);
+            const scm3 = maxicodeScmText('001840ABC123Test message', 3);
             const scmShort = maxicodeScmText('', 2); // too short for a secondary
             // ^BD has no size parameter: the symbol is a fixed 25 mm square that
             // scales only with density, never with magnification (matches Labelary).

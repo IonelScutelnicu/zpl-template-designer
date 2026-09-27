@@ -23,10 +23,11 @@ const SCM_GS = '\x1d';
 //   postcode <GS> country <GS> serviceClass <GS> secondaryMessage
 // bwip-js (the on-canvas encoder) wants those four fields GS-separated, whereas
 // Zebra/Labelary read them from the raw ^FD as *fixed-width* fields concatenated
-// with no separators: a postcode (mode 2 = 9 numeric digits, mode 3 = 6
-// alphanumeric chars), a 3-digit country code, a 3-digit service class, then the
-// message. Slice those positions out and re-join with GS so the canvas matches the
-// API's primary-message encoding (verified against the Labelary API for mode 2).THe
+// with no separators, in the documented aaabbbccc… order: a 3-digit service class,
+// a 3-digit country code, a postcode (mode 2 = 9 numeric digits, mode 3 = 6
+// alphanumeric chars), then the message. Slice those positions out and re-join with
+// GS so the canvas matches the API's primary-message encoding (measured: reading the
+// postcode first instead left every mode 2/3 parity label's primary ring wrong).
 // Non-conforming characters are coerced — digits for the numeric fields, uppercase
 // A–Z/0–9 for the mode-3 postcode — so arbitrary ^FD still encodes to a symbol
 // rather than collapsing to the placeholder. The emitted ^FD is left untouched
@@ -35,15 +36,15 @@ const SCM_GS = '\x1d';
 export function maxicodeScmText(data, mode) {
   const str = String(data ?? '');
   const pcLen = mode === 3 ? 6 : 9;
-  const rawPc = str.slice(0, pcLen);
+  const rawPc = str.slice(6, 6 + pcLen);
   const postcode = (mode === 3
     ? (rawPc.toUpperCase().match(/[0-9A-Z]/g) || []).join('')
     : rawPc.replace(/\D/g, '0')) || '0';
   // Country and service class are fixed 3-digit fields; bwip rejects anything else,
   // so coerce to digits and pad with trailing zeros when the data runs short.
   const pad3 = (s) => s.replace(/\D/g, '0').padEnd(3, '0').slice(0, 3);
-  const country = pad3(str.slice(pcLen, pcLen + 3));
-  const serviceClass = pad3(str.slice(pcLen + 3, pcLen + 6));
+  const serviceClass = pad3(str.slice(0, 3));
+  const country = pad3(str.slice(3, 6));
   // A MaxiCode may carry a primary message only, but bwip-js can't encode an empty
   // secondary, so fall back to a single space when the data is too short to have one
   // — keeps a symbol on the canvas instead of the fallback placeholder.
