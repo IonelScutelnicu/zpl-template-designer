@@ -1200,6 +1200,17 @@ test.describe('Barcode symbology', () => {
         expect(r.emptyKind).toBe('error'); // needs at least 1 digit
     });
 
+    test('Planet Code at ^BY3 prints its first space a dot narrower', async ({ page }) => {
+        const barXs = await page.evaluate(async () => {
+            const { getBarcodeGeometry } = await import('/src/utils/barcodeGeometry.js');
+            const at = (width: number) => (getBarcodeGeometry({ type: 'BARCODE', symbology: 'PLANET', content: '12345678901', width, ratio: 3 } as any) as any)
+                .barXs.slice(0, 4).map((x: number) => Math.round(x * width));
+            return { w3: at(3), w5: at(5) };
+        });
+        // Measured on Labelary (^BY1-13): only ^BY3 has the short first space (3, then 4s).
+        expect(barXs).toEqual({ w3: [0, 6, 13, 20], w5: [0, 12, 24, 36] });
+    });
+
     // ============== POSTNET (^BZ) ==============
     test('POSTNET emits ^BZo,h,f,g and round-trips orientation + interpretation-above', async ({ page }) => {
         const r = await page.evaluate(async () => {

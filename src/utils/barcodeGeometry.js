@@ -1337,7 +1337,11 @@ export function getBarcodeGeometry(element, previewData = {}) {
         // prevents float drift at odd ^BY widths.
         const pitchDots = wDots + spaceDots;
         const barCount = Math.ceil(sbs.length / 2);
-        barXs = Array.from({ length: barCount }, (_, i) => Math.round(i * pitchDots) / wDots);
+        // Measured on Labelary across ^BY1-13: only ^BY3 prints its first space a dot
+        // narrower (3, then 4s), so every bar after the first sits one dot to the left.
+        const lead = wDots === 3 ? 1 : 0;
+        if (lead && sbs.length > 1) sbs[1] -= lead / wDots;
+        barXs = Array.from({ length: barCount }, (_, i) => (i ? i * pitchDots - lead : 0) / wDots);
       } else {
         sbs = wnRatio && wnRatio !== nativeWide
           ? Array.from(o.sbs, (v) => (v === nativeWide ? wnRatio : v))
