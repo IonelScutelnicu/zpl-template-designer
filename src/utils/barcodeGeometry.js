@@ -722,7 +722,9 @@ const MICROPDF417_MODES = [
   [1, 11], [1, 14], [1, 17], [1, 20], [1, 24], [1, 28],            // modes 0–5  (1 col)
   [2, 8], [2, 11], [2, 14], [2, 17], [2, 20], [2, 23], [2, 26],    // modes 6–12 (2 cols)
   [3, 6], [3, 8], [3, 10], [3, 12], [3, 15], [3, 20], [3, 26], [3, 32], [3, 38], [3, 44], // 13–22 (3 cols)
-  [4, 4], [4, 6], [4, 8], [4, 10], [4, 12], [4, 15], [4, 20], [4, 26], [4, 32], [4, 38], [4, 44], // 23–33 (4 cols)
+  // 23–33 (4 cols). The 4-row variant is last: measured on Labelary, mode 23 prints
+  // 6 rows and mode 33 prints 4.
+  [4, 6], [4, 8], [4, 10], [4, 12], [4, 15], [4, 20], [4, 26], [4, 32], [4, 38], [4, 44], [4, 4],
 ];
 
 /** Resolve the ^BF mode (0–33) to bwip's `version` string ("rows x columns"). */
@@ -1382,8 +1384,11 @@ export function getBarcodeGeometry(element, previewData = {}) {
   } catch (e) {
     const message = String((e && e.message) || e);
     // Like the fixed rectangle above: measured, `^B7N,4,8,4` with 150 characters (512
-    // error codewords in at most 4x90) prints nothing at all.
-    result = symbology === 'PDF417' && message.includes('pdf417insufficientCapacity')
+    // error codewords in at most 4x90) prints nothing at all, and neither does a ^BF
+    // whose fixed mode is too small for its data (`^BFN,5,1` with 34 characters).
+    const overflowed = (symbology === 'PDF417' && message.includes('pdf417insufficientCapacity'))
+      || (symbology === 'MICROPDF417' && message.includes('micropdf417noValidSymbol'));
+    result = overflowed
       ? { kind: 'empty' }
       : { kind: 'error', message };
   }

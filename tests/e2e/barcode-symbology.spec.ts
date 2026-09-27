@@ -1917,20 +1917,28 @@ test.describe('Barcode symbology', () => {
             const parsed: any = parser.parse('^XA' + zpl + '^XZ').elements[0];
             return {
                 versionMode0: geo.microPdf417Version(0),   // 1 col × 11 rows
-                versionMode33: geo.microPdf417Version(33), // 4 cols × 44 rows
+                // Measured on Labelary: the 4-column modes run 6..44 rows, then 33 is 4 rows.
+                versionMode23: geo.microPdf417Version(23), // 4 cols × 6 rows
+                versionMode32: geo.microPdf417Version(32), // 4 cols × 44 rows
+                versionMode33: geo.microPdf417Version(33), // 4 cols × 4 rows
                 zplHasMode: zpl.includes('^BY2^BFN,4,7'),
                 cols1: cols(0),   // 1 data column (narrowest)
                 cols4: cols(33),  // 4 data columns (widest)
+                // Data too long for the fixed mode prints nothing on Labelary, so no placeholder.
+                overflow: geo.getBarcodeGeometry(new QRCodeElement(10, 10, 'iD1234567890ABCDEFGHIJKLMNOPQRSTUV', 2, 5, 'Q', false, 'MICROPDF417', 4, 200, 2, 5, 5, 0, 'auto', 0, 0, false, 1)).kind,
                 sym: parsed?.symbology,
                 mode: parsed?.microPdfMode,
                 data: parsed?.content,
             };
         });
         expect(r.versionMode0).toBe('11x1');
-        expect(r.versionMode33).toBe('44x4');
+        expect(r.versionMode23).toBe('6x4');
+        expect(r.versionMode32).toBe('44x4');
+        expect(r.versionMode33).toBe('4x4');
         expect(r.zplHasMode).toBe(true);
         expect(r.cols1).toBeGreaterThan(0);
         expect(r.cols4).toBeGreaterThan(r.cols1); // more data columns -> wider symbol
+        expect(r.overflow).toBe('empty');
         expect(r.sym).toBe('MICROPDF417');
         expect(r.mode).toBe(7);
         expect(r.data).toBe('12345');
