@@ -382,6 +382,17 @@ function hasRuleChar(text, rules) {
   return false;
 }
 
+// Characters the printer draws that a browser font renders as nothing. Measured on
+// Labelary: byte 7F prints ⌂ (blank in fonts E and H, flagged blankDel) and code page
+// 850's soft hyphen (F0) a plain hyphen in every font. Mapped only for drawing, so
+// field data keeps the real bytes.
+const PRINTED_AS_RE = /[\x7f­]/g;
+
+function printedText(text, fontConfig) {
+  return String(text ?? '').replace(PRINTED_AS_RE, ch =>
+    (ch === '­' ? '-' : fontConfig?.blankDel ? ' ' : '⌂'));
+}
+
 /**
  * Measure text width (already scaled by scaleX), applying a font's per-character
  * render rules (`charRules`). Runs of normal characters are measured in one
@@ -397,6 +408,7 @@ function hasRuleChar(text, rules) {
  * @returns {number} Width in the post-scaleX coordinate space
  */
 export function measureStyledText(ctx, text, fontConfig, fontSize, scaleX) {
+  text = printedText(text, fontConfig);
   const rules = fontConfig.charRules;
   if (!rules || !hasRuleChar(text, rules)) {
     return ctx.measureText(text).width * scaleX;
@@ -552,6 +564,7 @@ export function wrapStyledText(ctx, text, fontConfig, fontSize, scaleX, lineMaxW
  * @param {number} fontSize
  */
 export function drawStyledText(ctx, text, startX, startY, fontConfig, fontSize) {
+  text = printedText(text, fontConfig);
   const rules = fontConfig.charRules;
   if (!rules || !hasRuleChar(text, rules)) {
     ctx.fillText(text, startX, startY);
