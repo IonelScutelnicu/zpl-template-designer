@@ -977,6 +977,11 @@ const NUMERIC_SPLIT_MID_RUN = 9;
 // A numeric run shorter than four only ends a byte run already under way once it
 // reaches three digits — below that the bytes are cheaper than the mode switch.
 const NUMERIC_TAIL_AFTER_BYTE = 3;
+// A letters-only run (no digits) ends a byte run already under way at seven characters
+// when more bytes follow it, and at four when it ends the data. Measured on Labelary:
+// `abQRCODEcd` stays B:10, `abQRCODEXcd` is B:2,A:7,B:2; `abcdefQRC` stays B:9.
+const ALPHA_SPLIT_IN_BYTE_RUN = 7;
+const ALPHA_TAIL_AFTER_BYTE = 4;
 
 // Bytes 0x80-0x9F of code page 1252, positionally; the five slots the page leaves
 // undefined hold their own C1 character so the index still maps back to the byte.
@@ -1048,8 +1053,13 @@ function qrZplMode(element, text) {
     if (numericLength >= 4 || (endsText && numericLength >= shortestTail)) {
       return { mode: 'N', length: numericLength };
     }
+    // Letters needed for a run ending at `end` to stand as its own segment.
+    const alphaThreshold = (end) => {
+      if (!endsByteRun || isNumeric(text[end] ?? '')) return 5;
+      return end === text.length ? ALPHA_TAIL_AFTER_BYTE : ALPHA_SPLIT_IN_BYTE_RUN;
+    };
     const alphaLength = runLength(offset, isAlpha);
-    if (alphaLength >= 5) return { mode: 'A', length: alphaLength };
+    if (alphaLength >= alphaThreshold(offset + alphaLength)) return { mode: 'A', length: alphaLength };
     let compatibleLength = runLength(offset, isAlnum);
     // A numeric run long enough to pay for its own mode switch ends the mixed run
     // rather than being carried at the alphanumeric rate.
@@ -1073,7 +1083,7 @@ function qrZplMode(element, text) {
       for (let runOffset = offset; runOffset < offset + compatibleLength;) {
         const numeric = isNumeric(text[runOffset]);
         const length = runLength(runOffset, numeric ? isNumeric : isAlpha);
-        if ((numeric && length >= 4) || (!numeric && length >= 5)) {
+        if ((numeric && length >= 4) || (!numeric && length >= alphaThreshold(runOffset + length))) {
           lastStrongEnd = runOffset + length - offset;
         }
         runOffset += length;

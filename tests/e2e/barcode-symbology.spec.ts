@@ -177,6 +177,11 @@ test.describe('Barcode symbology', () => {
                 // Below four digits a trailing run needs three to be worth leaving for.
                 ['two digit tail', 'abcdef12', 'M', 'B:8'],
                 ['three digit tail', 'abcdef123', 'M', 'B:6,N:3'],
+                // Letters alone leave a byte run at seven when more bytes follow, four at the end.
+                ['byte run keeps six letters', 'abQRCODEcd', 'H', 'B:10'],
+                ['byte run yields to seven letters', 'abQRCODEXcd', 'H', 'B:2,A:7,B:2'],
+                ['byte run keeps three trailing letters', 'abcdefQRC', 'H', 'B:9'],
+                ['byte run yields to four trailing letters', 'abcdefQRCO', 'H', 'B:6,A:4'],
             ];
             return cases.map(([label, text, eclevel, zplmode]) => {
                 const geom: any = getBarcodeGeometry({
@@ -200,6 +205,8 @@ test.describe('Barcode symbology', () => {
             'weak tail kept: true', 'weak tail folded: true',
             'all alphanumeric run: true', 'run with byte character: true', 'fnsku: true',
             'byte run keeps weak run: true', 'two digit tail: true', 'three digit tail: true',
+            'byte run keeps six letters: true', 'byte run yields to seven letters: true',
+            'byte run keeps three trailing letters: true', 'byte run yields to four trailing letters: true',
         ]);
     });
 
