@@ -202,10 +202,10 @@ export const ZPL_FONTS = {
     charRules: {
       [CODE93_GUARD_CHAR]: { type: 'box', widthRatio: 0.37, heightRatio: 0.63, yRatio: -0.58, lineRatio: 0.06, padRatio: 0.10 },
       // Code 11's start/stop guards: small hollow up-pointing triangles, both centered
-      // at the same height (yRatio) so the larger stop triangle stays aligned with the
-      // start one. Sizes follow Labelary: start ≈ 0.5·cap tall, stop ≈ 0.75·cap.
+      // at the same height (yRatio). Measured on Labelary at ^BY1-3 the stop triangle is
+      // exactly the start one's size (≈ 0.5·cap tall); only its x nudge differs.
       [CODE11_GUARD_START_CHAR]: { type: 'triangle', widthRatio: 0.35, heightRatio: 0.37, yRatio: -0.26, xRatio: 0.025, lineRatio: 0.05, padRatio: 0.11 },
-      [CODE11_GUARD_STOP_CHAR]: { type: 'triangle', widthRatio: 0.58, heightRatio: 0.58, yRatio: -0.26, xRatio: -0.025, lineRatio: 0.05, padRatio: 0.11 },
+      [CODE11_GUARD_STOP_CHAR]: { type: 'triangle', widthRatio: 0.35, heightRatio: 0.37, yRatio: -0.26, xRatio: -0.025, lineRatio: 0.05, padRatio: 0.11 },
       '_': { type: 'glyph', advanceRatio: 0.602, widthRatio: 1, heightRatio: 2.1, yRatio: -0.459, xRatio: 0.04 },
       '-': { type: 'glyph', advanceRatio: 0.602, widthRatio: 1.95, yRatio: -0.1, xRatio: -0.01 },
       '@': { type: 'glyph', advanceRatio: 0.602, widthRatio: 0.88, heightRatio: 0.85, xRatio: -0.014, yRatio: -0.129 },
