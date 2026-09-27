@@ -100,6 +100,15 @@ function isValidMetaDpmm(value) {
 }
 
 /**
+ * A dot count as Labelary reads it: a decimal rounds half up rather than truncating.
+ * Measured: `^FO10.5,20.5^GB50.5,30.5,2.5` prints at 11,21, 51x31 with 3-dot sides,
+ * and `^FO10.4,…^GB50.4,30.4,2.4` at 10,20, 50x30, 2. NaN when there is no number.
+ */
+function parseDots(value) {
+  return Math.round(parseFloat(value));
+}
+
+/**
  * Clamp an ellipse/circle dimension (^GE width/height, ^GC diameter) to ZPL's
  * documented 3–4095 dot range. Larger values are replaced with 4095 per the
  * ^GE/^GC spec; smaller values are floored to 3.
@@ -182,7 +191,7 @@ function byModuleWidth(raw, fallback) {
 }
 
 function byBarHeight(raw, fallback) {
-  const value = parseInt(raw, 10);
+  const value = parseDots(raw);
   return Number.isNaN(value) ? fallback : Math.max(1, Math.abs(value));
 }
 
@@ -568,8 +577,8 @@ export class ZPLParser {
         state.currentGroup = {
           // Absolute dots: the ^LH in force here is added now and one adopted
           // home is subtracted at the end (_flattenLabelHome).
-          x: (parseInt(parts[0]) || 0) + state.currentHome.x,
-          y: (parseInt(parts[1]) || 0) + state.currentHome.y,
+          x: (parseDots(parts[0]) || 0) + state.currentHome.x,
+          y: (parseDots(parts[1]) || 0) + state.currentHome.y,
           homeAtOpen: { ...state.currentHome },
           commands: state.pendingFieldCommands,
           sourceStart: this._groupSourceStart(state, token),
@@ -602,8 +611,8 @@ export class ZPLParser {
         // independently: measured on Labelary, `^FT,600` keeps y and takes x from the
         // cursor, and `^FT600` does the reverse. (All three reference ports get this
         // wrong in one direction or another.)
-        const rawX = parseInt(parts[0]);
-        const rawY = parseInt(parts[1]);
+        const rawX = parseDots(parts[0]);
+        const rawY = parseDots(parts[1]);
         const cursorX = !Number.isFinite(rawX);
         const cursorY = !Number.isFinite(rawY);
         state.currentGroup = {
@@ -1570,8 +1579,8 @@ export class ZPLParser {
     // Positional: an omitted parameter leaves an empty slot rather than shifting
     // the ones after it, so ^A0N,,20 is "default height, width 20" — never height 20.
     const parts = rest.replace(/^\s*,/, '').split(',');
-    const height = parseInt(parts[0]) || 0;
-    const width = parseInt(parts[1]) || 0;
+    const height = parseDots(parts[0]) || 0;
+    const width = parseDots(parts[1]) || 0;
     const fontPath = (parts[2] || '').trim();
 
     return { fontId, orientation, height, width, fontPath };
@@ -2041,7 +2050,8 @@ export class ZPLParser {
       height = byBarHeight(byParts[2], height);
     }
     // The command's own height parameter, when present, overrides the ^BY default.
-    if (parts[heightIdx]) height = parseInt(parts[heightIdx]) || height;
+    // A decimal rounds, as coordinates do: measured, h=100.5 prints 101 dots, 100.4 prints 100.
+    if (parts[heightIdx]) height = parseDots(parts[heightIdx]) || height;
 
     // Strip the Code 128 start-subset invocation (>9 = A, >: = B, >; = C); it is
     // an encoding prefix the editor re-adds on render, not part of the element's
@@ -2360,9 +2370,9 @@ export class ZPLParser {
    */
   _parseGraphicBox(group, gbToken, hasReverse) {
     const parts = gbToken.params.split(',');
-    const gbWidth = parseInt(parts[0]) || 0;
-    const gbHeight = parseInt(parts[1]) || 0;
-    const gbThickness = parseInt(parts[2]) || 0;
+    const gbWidth = parseDots(parts[0]) || 0;
+    const gbHeight = parseDots(parts[1]) || 0;
+    const gbThickness = parseDots(parts[2]) || 0;
     const color = (parts[3] || 'B').trim();
     const rounding = Math.max(0, Math.min(8, parseInt(parts[4]) || 0));
 
