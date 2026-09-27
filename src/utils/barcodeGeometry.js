@@ -230,6 +230,8 @@ export function normalizeBarcodeData(symbology, data) {
   // as the check digit, but the printer recomputes it from the first 11 rather
   // than encoding it as data (including when the supplied check digit is wrong).
   if (symbology === 'UPCA' && s.length === 12) return s.slice(0, 11);
+  // EAN-8 likewise: measured on Labelary, ^FD12345678 prints 1234567 plus its own check 0.
+  if (symbology === 'EAN8' && s.length === 8) return s.slice(0, 7);
   // Right-aligned: keep the trailing `len` chars (Labelary truncates leading
   // overflow) / left-pad short data with zeros.
   return s.length > len ? s.slice(-len) : s.padStart(len, '0');

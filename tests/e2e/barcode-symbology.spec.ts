@@ -1841,6 +1841,7 @@ test.describe('Barcode symbology', () => {
                 ean13NonDigit: normalizeBarcodeData('EAN13', '12-45-78-01a'),
                 ean8Pad: normalizeBarcodeData('EAN8', '12'),
                 ean8Truncate: normalizeBarcodeData('EAN8', '123456789'),
+                ean8Complete: normalizeBarcodeData('EAN8', '12345678'),
                 upcaPad: normalizeBarcodeData('UPCA', '12'),
                 upcaComplete: normalizeBarcodeData('UPCA', '123456789302'),
                 upcaWrongCheck: normalizeBarcodeData('UPCA', '123456789307'),
@@ -1857,6 +1858,7 @@ test.describe('Barcode symbology', () => {
         expect(cases.ean13NonDigit).toBe('120450780010');
         expect(cases.ean8Pad).toBe('0000012');     // 7-digit field, left-padded
         expect(cases.ean8Truncate).toBe('3456789'); // keeps the trailing 7
+        expect(cases.ean8Complete).toBe('1234567'); // Labelary recomputes the supplied check digit
         expect(cases.upcaPad).toBe('00000000012');
         expect(cases.upcaComplete).toBe('12345678930');
         expect(cases.upcaWrongCheck).toBe('12345678930');
