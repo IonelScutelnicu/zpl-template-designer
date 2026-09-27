@@ -24,6 +24,16 @@ export function decodeFieldBlockBreaks(value) {
   return String(value ?? '').split(FB_LINE_BREAK).join('\n');
 }
 
+/**
+ * The text a ^FB prints: every backslash escapes the character after it. Measured on
+ * Labelary: `\&` breaks the line, `\\` prints one backslash, `A\zB` prints AzB and a
+ * trailing lone backslash prints nothing. Content keeps the escapes so export
+ * round-trips; only drawing reads them.
+ */
+export function decodeFieldBlockText(value) {
+  return String(value ?? '').replace(/\\([\s\S]?)/g, (_, next) => (next === '&' ? '\n' : next));
+}
+
 /** ^A: a line feed truncates the field at print time, so collapse each break to a space. */
 export function collapseLineBreaks(value) {
   return String(value ?? '').replace(LINE_BREAK_RE, ' ');
