@@ -1200,17 +1200,6 @@ test.describe('Barcode symbology', () => {
         expect(r.emptyKind).toBe('error'); // needs at least 1 digit
     });
 
-    test('Planet Code at ^BY3 prints its first space a dot narrower', async ({ page }) => {
-        const barXs = await page.evaluate(async () => {
-            const { getBarcodeGeometry } = await import('/src/utils/barcodeGeometry.js');
-            const at = (width: number) => (getBarcodeGeometry({ type: 'BARCODE', symbology: 'PLANET', content: '12345678901', width, ratio: 3 } as any) as any)
-                .barXs.slice(0, 4).map((x: number) => Math.round(x * width));
-            return { w3: at(3), w5: at(5) };
-        });
-        // Measured on Labelary (^BY1-13): only ^BY3 has the short first space (3, then 4s).
-        expect(barXs).toEqual({ w3: [0, 6, 13, 20], w5: [0, 12, 24, 36] });
-    });
-
     // ============== POSTNET (^BZ) ==============
     test('POSTNET emits ^BZo,h,f,g and round-trips orientation + interpretation-above', async ({ page }) => {
         const r = await page.evaluate(async () => {
@@ -1316,10 +1305,11 @@ test.describe('Barcode symbology', () => {
                 postnet: positions('POSTNET', '12345'),
             };
         });
-        // ^BY3: 3-dot bars + floor(1.5 * 3)=4-dot spaces, so each bar starts
-        // at Math.round(i * 7) rather than inheriting a cumulative float cursor.
+        // ^BY3: 3-dot bars + floor(1.5 * 3)=4-dot spaces, each bar placed from its index
+        // rather than a cumulative float cursor. Measured on Labelary (^BY1-13), ^BY3 alone
+        // prints the first space a dot narrower, so every bar after the first is at 7i - 1.
         for (const positions of [r.planet, r.postnet]) {
-            expect(positions).toEqual(positions.map((_: number, i: number) => Math.round(i * 7)));
+            expect(positions).toEqual(positions.map((_: number, i: number) => (i ? i * 7 - 1 : 0)));
         }
     });
 
