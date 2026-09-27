@@ -10,7 +10,7 @@ import { fieldOriginCommand } from '../utils/fieldAnchor.js';
 //   MSI -> ^BM,  PLESSEY -> ^BP,  PLANET -> ^B5,  POSTNET -> ^BZ,  EAN13 -> ^BE,
 //   EAN8 -> ^B8,  UPCA -> ^BU,  UPCE -> ^B9,  UPCEANEXT -> ^BS (2/5-digit add-on)
 export class BarcodeElement extends ZPLElement {
-    constructor(x = 0, y = 0, content = '', height = 50, width = 2, ratio = 2.0, showText = true, reverse = false, symbology = 'CODE128', checkDigit = false, orientation = 'N', printTextAbove = false, fieldHex = false, startChar = 'A', stopChar = 'A', msiCheckMode = 'B', msiCheckInText = false, code128Subset = 'B', code128Mode = 'N') {
+    constructor(x = 0, y = 0, content = '', height = 50, width = 2, ratio = 2.0, showText = true, reverse = false, symbology = 'CODE128', checkDigit = false, orientation = 'N', printTextAbove = false, fieldHex = false, startChar = 'A', stopChar = 'A', msiCheckMode = 'B', msiCheckInText = false, code128Subset = 'B', code128Mode = 'N', hideCheckDigit = false) {
         super(x, y);
         this.type = 'BARCODE';
         this.symbology = symbology;
@@ -33,6 +33,8 @@ export class BarcodeElement extends ZPLElement {
         // ^BC m param: N (none, the start subset above applies) or one of the modes that
         // encode the data themselves — U (UCC Case), A (automatic), D (UCC/EAN).
         this.code128Mode = code128Mode;
+        // ^BU/^B9 e=N: the interpretation line omits the check digit. Absent means shown.
+        if (hideCheckDigit) this.hideCheckDigit = true;
     }
 
     _render(content, previewData) {

@@ -107,7 +107,8 @@ export class SerializationService {
           data.msiCheckMode,
           data.msiCheckInText,
           data.code128Subset,
-          data.code128Mode
+          data.code128Mode,
+          data.hideCheckDigit
         );
         break;
 

@@ -1299,7 +1299,7 @@ export function getBarcodeGeometry(element, previewData = {}) {
   // Every option that changes the symbol has to appear here. ^B7's r (opts.rows)
   // is one of them: it sizes the stack independently of the column count, so
   // without it two PDF417s differing only in rows share whichever rendered first.
-  const key = `${opts.bcid}|${opts.text}|${opts.eclevel ?? ''}|${opts.zplmode ?? ''}|${opts.columns || ''}|${opts.rows || ''}|${opts.version || ''}|${opts.format || ''}|${opts.layers ?? ''}|${opts.includetext ? 'text' : ''}|${opts.includecheck ? 'chk' : ''}|${opts.checktype || ''}|${opts.mode ?? ''}|${ratioKey}`;
+  const key = `${opts.bcid}|${opts.text}|${opts.eclevel ?? ''}|${opts.zplmode ?? ''}|${opts.columns || ''}|${opts.rows || ''}|${opts.version || ''}|${opts.format || ''}|${opts.layers ?? ''}|${opts.includetext ? 'text' : ''}|${opts.includecheck ? 'chk' : ''}|${opts.checktype || ''}|${opts.mode ?? ''}|${ratioKey}|${element.hideCheckDigit && !element.printTextAbove ? 'nochk' : ''}`;
   const cached = geomCache.get(key);
   if (cached) return cached;
 
@@ -1401,7 +1401,11 @@ export function getBarcodeGeometry(element, previewData = {}) {
         // i.e. EAN13/UPCA). Without it bwip still emits a degenerate entry with a
         // null y-offset for Code 128/39; treating that as positioned text draws it
         // over the bars. Leaving txt null lets the renderer draw centered text below.
-        txt: (opts.includetext && Array.isArray(o.txt) && o.txt.length > 0) ? o.txt : null,
+        txt: (opts.includetext && Array.isArray(o.txt) && o.txt.length > 0)
+          // ^BU/^B9 e=N drops the trailing check digit from a line below the bars; above
+          // them Labelary still prints it (measured on both).
+          ? (element.hideCheckDigit && !element.printTextAbove ? o.txt.slice(0, -1) : o.txt)
+          : null,
       };
     } else {
       result = { kind: 'error', message: 'No barcode geometry produced' };

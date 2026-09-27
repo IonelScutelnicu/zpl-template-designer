@@ -2026,6 +2026,9 @@ export class ZPLParser {
     if (symbology === 'INTERLEAVED2OF5' || symbology === 'CODE93') {
       checkDigit = (parts[showIdx + 2] || 'N').trim() === 'Y';
     }
+    // ^BU/^B9 e: N leaves the check digit out of the interpretation line (the bars keep it).
+    const hideCheckDigit = (symbology === 'UPCA' || symbology === 'UPCE')
+      && (parts[showIdx + 2] || 'Y').trim() === 'N';
     // ^BK (Codabar) carries the start (k) and stop (l) chars after g; valid values A–D.
     let startChar = 'A';
     let stopChar = 'A';
@@ -2100,6 +2103,7 @@ export class ZPLParser {
       stopChar,
       msiCheckMode,
       msiCheckInText,
+      ...(hideCheckDigit ? { hideCheckDigit } : {}),
       reverse: hasReverse
     };
   }

@@ -278,8 +278,9 @@ class EanUpcSymbology extends BarcodeSymbology {
   }
 
   renderZpl(element, content) {
-    const { f, o, g } = commonParams(element);
-    return `${this.command}${o},${element.height},${f}${g}${fieldData(element, content)}`;
+    const { f, o, g, gVal } = commonParams(element);
+    const e = element.hideCheckDigit ? `,${gVal},N` : g;
+    return `${this.command}${o},${element.height},${f}${e}${fieldData(element, content)}`;
   }
 }
 
