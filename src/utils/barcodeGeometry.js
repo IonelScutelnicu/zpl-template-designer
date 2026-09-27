@@ -1094,7 +1094,9 @@ function qrZplMode(element, text) {
     }
     // Letters needed for a run ending at `end` to stand as its own segment.
     const alphaThreshold = (end) => {
-      if (!endsByteRun || isNumeric(text[end] ?? '')) return 5;
+      if (isNumeric(text[end] ?? '')) return 5;
+      // A fresh segment takes four letters before bytes: AABBqrcode is A:4,B:6, AABqrcode B:9.
+      if (!endsByteRun) return 4;
       return end === text.length ? ALPHA_TAIL_AFTER_BYTE : ALPHA_SPLIT_IN_BYTE_RUN;
     };
     const alphaLength = runLength(offset, isAlpha);

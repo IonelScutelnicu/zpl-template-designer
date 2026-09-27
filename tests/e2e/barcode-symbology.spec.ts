@@ -220,6 +220,9 @@ test.describe('Barcode symbology', () => {
                 ['six leading digits open numeric', '123456ABCDEF', 'M', 'N:6,A:6'],
                 ['three leading digits before bytes', '123abc', 'M', 'N:3,B:3'],
                 ['two leading digits before bytes', '12abc', 'M', 'B:5'],
+                // A fresh letter run takes four before bytes.
+                ['four letters before bytes', 'AABBqrcode', 'M', 'A:4,B:6'],
+                ['three letters before bytes', 'AABqrcode', 'M', 'B:9'],
             ];
             return cases.map(([label, text, eclevel, zplmode]) => {
                 const geom: any = getBarcodeGeometry({
@@ -249,6 +252,7 @@ test.describe('Barcode symbology', () => {
             'letters carry a short digit middle: true',
             'five leading digits stay in letters: true', 'six leading digits open numeric: true',
             'three leading digits before bytes: true', 'two leading digits before bytes: true',
+            'four letters before bytes: true', 'three letters before bytes: true',
         ]);
     });
 
