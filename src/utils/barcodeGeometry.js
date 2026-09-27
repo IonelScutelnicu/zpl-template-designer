@@ -1248,7 +1248,9 @@ export function getBarcodeGeometry(element, previewData = {}) {
   const opts = buildBwipOptions(element, data);
   const symbology = resolveSymbology(element);
   // An invalid ^BX quality prints no symbol; it must not silently become ECC 200.
-  if (symbology === 'DATAMATRIX' && ![0, 50, 80, 100, 140, 200].includes(Number(element.quality ?? 200))) {
+  // Nor may the legacy ECC 000-140 levels, which bwip cannot encode: Labelary prints
+  // nothing for them (measured, `^BXN,6,80` and 0/50/100/140 come back blank).
+  if (symbology === 'DATAMATRIX' && Number(element.quality ?? 200) !== 200) {
     return { kind: 'empty' };
   }
   // A fixed ^B7 rectangle cannot grow to accommodate excess data. bwip silently

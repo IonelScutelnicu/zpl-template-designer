@@ -46,10 +46,14 @@ test('Data Matrix invalid quality stays blank and becomes visible after correcti
         element.quality = 200;
         const corrected: any = getBarcodeGeometry(element);
         element.quality = 300;
-        return { invalid, exported, corrected: corrected.kind, invalidAgain: getBarcodeGeometry(element) };
+        const invalidAgain = getBarcodeGeometry(element);
+        // Labelary prints nothing for the legacy ECC 000-140 levels either.
+        element.quality = 80;
+        return { invalid, exported, corrected: corrected.kind, invalidAgain, legacy: getBarcodeGeometry(element) };
     });
     expect(result.invalid).toEqual({ kind: 'empty' });
     expect(result.invalidAgain).toEqual({ kind: 'empty' });
+    expect(result.legacy).toEqual({ kind: 'empty' });
     expect(result.exported).toContain('^BXN,4,300');
     expect(result.corrected).toBe('matrix');
 });
