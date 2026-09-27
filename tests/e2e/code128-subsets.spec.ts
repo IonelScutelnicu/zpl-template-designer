@@ -176,6 +176,10 @@ test.describe('Code 128 automatic modes (^BC m=A/D/U)', () => {
         expect(await autoCodewords(page, '123')).toEqual([104, 17, 18, 19]);
         expect(await autoCodewords(page, '1234')).toEqual([105, 12, 34]);
         expect(await autoCodewords(page, '12345')).toEqual([105, 12, 34, 100, 21]);
+        // Internal runs switch to C from four digits, not six (measured on Labelary).
+        expect(await autoCodewords(page, 'AB1234CD')).toEqual([104, 33, 34, 99, 12, 34, 100, 35, 36]);
+        expect(await autoCodewords(page, 'AB12345CD')).toEqual([104, 33, 34, 17, 99, 23, 45, 100, 35, 36]);
+        expect(await autoCodewords(page, 'AB123')).toEqual([104, 33, 34, 17, 18, 19]);
     });
 
     test('>> is a literal pair here, unlike mode N', async ({ page }) => {

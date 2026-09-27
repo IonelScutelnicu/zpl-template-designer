@@ -227,8 +227,9 @@ function abFor(items, from) {
 }
 
 /**
- * Encode ^BC automatic modes. Subset C takes runs of 4+ digits at an edge or
- * 6+ internally; odd runs spend their first digit in A/B (ISO/IEC 15417 Annex B).
+ * Encode ^BC automatic modes. Subset C takes any run of 4+ digits, internal ones
+ * included where ISO/IEC 15417 Annex B asks for 6; odd runs spend their first digit
+ * in A/B. Measured on Labelary: `AB1234CD` -> B A B C 12 34 B C D.
  *
  * @param {string} data - ^FD content (GS1 modes recognize the `>8` separator)
  * @param {boolean} leadingFnc1 - prepend FNC1, which is what makes m=D/U a GS1-128
@@ -268,7 +269,7 @@ export function encodeCode128Auto(data, leadingFnc1 = false) {
     }
 
     const run = digitRunLength(items, i);
-    const worthC = run >= 6 || (run >= 4 && i + run === items.length);
+    const worthC = run >= 4;
     if (worthC) {
       if (run % 2 === 1) {
         codewords.push(charValue(item.char, subset));
