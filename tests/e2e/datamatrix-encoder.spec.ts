@@ -57,3 +57,25 @@ test('Data Matrix invalid quality stays blank and becomes visible after correcti
     expect(result.exported).toContain('^BXN,4,300');
     expect(result.corrected).toBe('matrix');
 });
+
+// Measured on Labelary: with ^BX g=_ (or the default ~), _1 is FNC1, __ a literal
+// underscore and _d065 the character A.
+test('Data Matrix escape sequences decode like the printer', async ({ page }) => {
+    await page.goto('/');
+    const same = await page.evaluate(async () => {
+        const [{ getBarcodeGeometry }, { default: bwip }] = await Promise.all([
+            import('/src/utils/barcodeGeometry.js'), import('/src/vendor/bwip-js.mjs'),
+        ]);
+        const geom = (content: string, dmEscape = '') => (getBarcodeGeometry({
+            type: 'QRCODE', symbology: 'DATAMATRIX', content, dmEscape, quality: 200, moduleSize: 6,
+        } as any) as any).pixs.join('');
+        const stock = (text: string) => bwip.raw({ bcid: 'datamatrix', text, parsefnc: true, zpltext: true } as any)[0].pixs.join('');
+        return [
+            geom('_1011234567890123121123456', '_') === stock('^FNC1011234567890123121123456'),
+            geom('~1011234', '') === stock('^FNC1011234'),
+            geom('A__B', '_') === stock('A_B'),
+            geom('A_d065B', '_') === stock('AAB'),
+        ];
+    });
+    expect(same).toEqual([true, true, true, true]);
+});

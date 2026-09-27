@@ -892,6 +892,28 @@ function buildBwipOptions(element, data) {
     }
   } else if (symbology === 'DATAMATRIX') {
     opts.zpltext = true;
+    // ^BX's g escape character (default ~). Measured on Labelary: g1 is FNC1 anywhere
+    // in the data, gg a literal g, and gdNNN the ASCII character NNN.
+    const esc = element.dmEscape || '~';
+    if (opts.text.includes(esc)) {
+      let text = '';
+      for (let i = 0; i < opts.text.length; i++) {
+        const ch = opts.text[i];
+        const next = opts.text[i + 1];
+        const code = opts.text.slice(i + 2, i + 5);
+        if (ch === esc && next === '1') { text += '^FNC1'; i += 1; continue; }
+        if (ch === esc && next === esc) { text += esc === '^' ? '^^' : esc; i += 1; continue; }
+        if (ch === esc && next === 'd' && /^\d{3}$/.test(code)) {
+          const decoded = String.fromCharCode(Number(code));
+          text += decoded === '^' ? '^^' : decoded;
+          i += 4;
+          continue;
+        }
+        text += ch === '^' ? '^^' : ch;
+      }
+      opts.text = text;
+      opts.parsefnc = true;
+    }
     // ^BX's c/r force the symbol size. bwip takes the pair as a single "rows x columns"
     // version string and derives square vs rectangular from it; a=2 on its own asks for
     // a rectangular auto-size. A pair that isn't a valid Data Matrix size, or is too
