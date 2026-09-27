@@ -1380,7 +1380,12 @@ export function getBarcodeGeometry(element, previewData = {}) {
       result = { kind: 'error', message: 'No barcode geometry produced' };
     }
   } catch (e) {
-    result = { kind: 'error', message: String((e && e.message) || e) };
+    const message = String((e && e.message) || e);
+    // Like the fixed rectangle above: measured, `^B7N,4,8,4` with 150 characters (512
+    // error codewords in at most 4x90) prints nothing at all.
+    result = symbology === 'PDF417' && message.includes('pdf417insufficientCapacity')
+      ? { kind: 'empty' }
+      : { kind: 'error', message };
   }
 
   if (geomCache.size >= CACHE_MAX) geomCache.clear();

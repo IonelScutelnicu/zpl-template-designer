@@ -165,6 +165,20 @@ test.describe('PDF417 high-level encoding', () => {
         expect(geometry.maximum).toMatchObject({ kind: 'matrix', cols: 154, rows: 90 });
     });
 
+    test('^B7 security levels past 8 encode as 0 and an unfittable level prints nothing', async ({ page }) => {
+        // Measured on Labelary (examples/153-b7): `^B7N,4,9,4` prints the s=0 symbol, and
+        // s=8 in four columns (512 error codewords) prints no symbol at all.
+        const result = await page.evaluate(async () => {
+            const { ZPLParser } = await import('/src/services/ZPLParser.js');
+            const { getBarcodeGeometry } = await import('/src/utils/barcodeGeometry.js');
+            const data = 'Technologies Corporation strivestobetheexpert supplier of innovative solutions '
+                + 'to speciality demand labelingandticketing problems of business and government-123.';
+            const parse = (s: number) => new ZPLParser().parse(`^XA^FO40,80^BY2^B7N,4,${s},4^FD${data}^FS^XZ`).elements[0];
+            return { level9: parse(9).securityLevel, level8: getBarcodeGeometry(parse(8)) };
+        });
+        expect(result).toEqual({ level9: 0, level8: { kind: 'empty' } });
+    });
+
     test('^B7 field data drops the line breaks the printer ignores', async ({ page }) => {
         // A ^FD whose data starts on the next line is the common way to write a long
         // payload; the printer treats that break as a stream terminator, not as data.

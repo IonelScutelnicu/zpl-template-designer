@@ -2161,7 +2161,8 @@ export class ZPLParser {
       // ^B7's s defaults to 0 (error detection only), not to the editor's own
       // default for a freshly drawn PDF417 — verified against Labelary, where an
       // omitted s encodes two error codewords.
-      securityLevel: Number.isNaN(securityLevel) ? 0 : securityLevel,
+      // Outside 0-8 falls back to it too: measured, `^B7N,4,9,4` prints the s=0 symbol.
+      securityLevel: securityLevel >= 0 && securityLevel <= 8 ? securityLevel : 0,
       columns,
       rows,
       truncate,
