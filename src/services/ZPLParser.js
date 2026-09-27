@@ -4,7 +4,7 @@
 import { acsToBytes, b64WithCrcToBytes, hexToBytes, z64ToBytes } from '../utils/graphicField.js';
 import { snapRequestedToAllowed, enforceFontMinSize, proportionalRequestedHeight, proportionalRequestedWidth } from '../utils/zplFontSnap.js';
 import { decodeFieldData, getFieldHexIndicator, decodeFieldBlockBreaks, collapseLineBreaks, FB_LINE_BREAK } from '../utils/zplFieldData.js';
-import { DEFAULT_FIELD_ENCODING, encodingForCharacterSet } from '../utils/zplCodePages.js';
+import { DEFAULT_FIELD_ENCODING, applyNationalSet, encodingForCharacterSet, nationalSetForCharacterSet } from '../utils/zplCodePages.js';
 import { placeholderName } from '../utils/placeholders.js';
 import { emittedOriginOffset, normalizeFoJustifyImport, normalizeFtImport, typesetCursorAdvance } from '../utils/fieldAnchor.js';
 import { getParserSymbology } from '../barcodes/QRCodeSymbologies.js';
@@ -437,6 +437,7 @@ export class ZPLParser {
       // escapes of every following field are read in. Stamped onto each field
       // token, since the label may switch sets between fields.
       charEncoding: DEFAULT_FIELD_ENCODING,
+      nationalSet: null,
       // ^FW defaults: fields that omit their orientation print normal, and
       // ^FO/^FT without a z justify left.
       fwOrientation: 'N',
@@ -674,6 +675,7 @@ export class ZPLParser {
         }
         token.fwOrientation = state.fwOrientation;
         token.charEncoding = state.charEncoding;
+        token.nationalSet = state.nationalSet;
         state.currentGroup.commands.push(token);
         continue;
       }
@@ -688,6 +690,7 @@ export class ZPLParser {
       if (isFieldScopedCommand(token.command)) {
         token.fwOrientation = state.fwOrientation;
         token.charEncoding = state.charEncoding;
+        token.nationalSet = state.nationalSet;
         state.pendingFieldCommands.push(token);
         continue;
       }
@@ -1332,6 +1335,7 @@ export class ZPLParser {
       }
       case 'CI':
         state.charEncoding = encodingForCharacterSet(token.params);
+        state.nationalSet = nationalSetForCharacterSet(token.params);
         break;
       // Silently accepted commands (no-op)
       case 'XA':
@@ -1882,7 +1886,8 @@ export class ZPLParser {
   _parseText(group, aToken, fdToken, hasReverse, state, fhToken = null) {
     const font = this._parseFontCommand(aToken);
     // ^A cannot hold a line break, and its Content control is single-line.
-    const content = collapseLineBreaks(this._parseFieldData(fdToken, fhToken));
+    // ^CI1-12 swap a few ASCII glyphs in text fields (not in barcodes); see applyNationalSet.
+    const content = applyNationalSet(collapseLineBreaks(this._parseFieldData(fdToken, fhToken)), fdToken?.nationalSet);
 
     return {
       type: 'TEXT',
@@ -1912,7 +1917,8 @@ export class ZPLParser {
 
     // ^FB ignores physical line breaks in ^FD; only \& creates a field-block
     // break. Discard source formatting before decoding the explicit escapes.
-    let fdContent = this._decodeFieldDataToken(fdToken, fhToken);
+    // The backslash stays: it is ^FB's escape character, whatever glyph the set gives it.
+    let fdContent = applyNationalSet(this._decodeFieldDataToken(fdToken, fhToken), fdToken?.nationalSet, '\\');
     fdContent = fdContent.replace(/\r\n?|\n/g, '');
 
     // A trailing \& terminates the field's last line without creating another one, so
@@ -1965,7 +1971,7 @@ export class ZPLParser {
     // Use ^A orientation if available, fall back to ^TB orientation
     const orientation = font.orientation !== 'N' ? font.orientation : tbOrientation;
 
-    const content = this._parseFieldData(fdToken, fhToken);
+    const content = applyNationalSet(this._parseFieldData(fdToken, fhToken), fdToken?.nationalSet);
 
     return {
       type: 'TEXTBLOCK',

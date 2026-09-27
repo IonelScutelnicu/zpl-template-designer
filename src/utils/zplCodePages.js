@@ -47,3 +47,28 @@ export function decodeBytes(bytes, encoding = DEFAULT_FIELD_ENCODING) {
   }
   return text;
 }
+
+// ^CI1-12 national sets replace these ASCII positions in text fields (# @ [ \ ] ^ ` { | } ~).
+// Verified row by row on Labelary against the same glyphs sent as ^CI28 UTF-8; barcode
+// data and its interpretation line are left alone.
+const NATIONAL_POSITIONS = '#@[\\]^`{|}~';
+const NATIONAL_SETS = new Map([
+  [1, '#@⅓¢⅔^`¼½¾~'], [2, '£@[¢]^`{|}~'], [3, 'ƒ§[Ĳ]^`{ĳ}~'], [4, '#@ÆØÅ^`æøå~'],
+  [5, 'ÜÉÄÖÅÜéäöåü'], [6, '#§ÄÖÜ^`äöüß'], [7, '£à[ç]^`é|ùè'], [8, '#àâçêîôéùèû'],
+  [9, '£§[çé^ùàòèì'], [10, '#§¡Ñ¿^`{ñç~'], [11, '£ÉÄÖÜ^äëïöü'], [12, '#@[¥]^`{|}~'],
+]);
+
+export function nationalSetForCharacterSet(params) {
+  const set = parseInt(params, 10);
+  return NATIONAL_SETS.has(set) ? set : null;
+}
+
+/** Text as a ^CI1-12 field prints it. `keep` holds characters to leave (^FB's escape). */
+export function applyNationalSet(text, set, keep = '') {
+  const row = NATIONAL_SETS.get(set);
+  if (!row) return text;
+  return [...String(text ?? '')].map(ch => {
+    const i = NATIONAL_POSITIONS.indexOf(ch);
+    return i < 0 || keep.includes(ch) ? ch : row[i];
+  }).join('');
+}
