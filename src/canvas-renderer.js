@@ -306,7 +306,11 @@ export class CanvasRenderer {
   labelTopAnchorOffset(element, labelSettings = this.labelSettings) {
     // A bottom-up typeset barcode extends above its anchor; only the anchor
     // is pinned, otherwise an imported negative top would move back on-label.
-    if (element.type !== 'BARCODE' || element.orientation !== 'B') return 0;
+    // Typeset text too: measured on Labelary, `^FT20,30^A0N,67` keeps its baseline
+    // at 30 and clips the caps, and a B field keeps its reading start at the anchor.
+    const typesetText = element.positionType === 'FT'
+      && ['TEXT', 'FIELDBLOCK', 'TEXTBLOCK'].includes(element.type);
+    if (!typesetText && (element.type !== 'BARCODE' || element.orientation !== 'B')) return 0;
     return emittedOriginOffset(element, labelSettings, {
       previewData: labelSettings?.previewData
     }).dy;
