@@ -145,6 +145,35 @@ test.describe('Barcode symbology', () => {
     // Where a numeric run inside a mixed alphanumeric run earns its own segment,
     // and what happens to the characters either side of the break. Every pairing
     // below was measured against Labelary's rendered modules.
+    test('QR manual alphanumeric input cleans its data and segments digit runs', async ({ page }) => {
+        const result = await page.evaluate(async () => {
+            const [{ getBarcodeGeometry }, { default: bwipjs }] = await Promise.all([
+                import('/src/utils/barcodeGeometry.js'),
+                import('/src/vendor/bwip-js.mjs'),
+            ]);
+            // [payload, the text and segments Labelary encoded for `MM,A<payload>`]
+            const cases: Array<[string, string, string]> = [
+                ['abc|123', 'ABC123', 'A:6'],
+                ['12345678ABCDEF', '12345678ABCDEF', 'N:8,A:6'],
+                ['ABC123456789DEF', 'ABC123456789DEF', 'A:3,N:9,A:3'],
+                ['ABCDEF1234', 'ABCDEF1234', 'A:10'],
+            ];
+            return cases.map(([content, text, zplmode]) => {
+                const geom: any = getBarcodeGeometry({
+                    type: 'QRCODE', symbology: 'QR', content, errorCorrection: 'M',
+                    inputMode: 'M', qrManualMode: 'A', magnification: 4,
+                } as any);
+                return [1, 2, 3, 4, 5, 6, 7, 8].some((mask) => {
+                    const expected: any = bwipjs.raw({ bcid: 'qrcode', text, eclevel: 'M', zplmode, mask })
+                        .find((entry: any) => entry?.pixs);
+                    return expected.pixs.length === geom.pixs.length
+                        && expected.pixs.every((value: number, index: number) => value === geom.pixs[index]);
+                });
+            });
+        });
+        expect(result).toEqual([true, true, true, true]);
+    });
+
     test('QR automatic input breaks out numeric runs at the Zebra thresholds', async ({ page }) => {
         const result = await page.evaluate(async () => {
             const [{ getBarcodeGeometry }, { default: bwipjs }] = await Promise.all([
@@ -182,6 +211,15 @@ test.describe('Barcode symbology', () => {
                 ['byte run yields to seven letters', 'abQRCODEXcd', 'H', 'B:2,A:7,B:2'],
                 ['byte run keeps three trailing letters', 'abcdefQRC', 'H', 'B:9'],
                 ['byte run yields to four trailing letters', 'abcdefQRCO', 'H', 'B:6,A:4'],
+                // Digits after a letter run carry it on until they reach the numeric thresholds.
+                ['letters carry a short digit tail', 'ABCDEF1234', 'M', 'A:10'],
+                ['letters then six trailing digits', 'ABCDEF123456', 'M', 'A:6,N:6'],
+                ['letters carry a short digit middle', 'ABCDE1234FG', 'M', 'A:11'],
+                // A fresh numeric segment takes six digits before letters, three before bytes.
+                ['five leading digits stay in letters', '12345ABCDEF', 'M', 'A:11'],
+                ['six leading digits open numeric', '123456ABCDEF', 'M', 'N:6,A:6'],
+                ['three leading digits before bytes', '123abc', 'M', 'N:3,B:3'],
+                ['two leading digits before bytes', '12abc', 'M', 'B:5'],
             ];
             return cases.map(([label, text, eclevel, zplmode]) => {
                 const geom: any = getBarcodeGeometry({
@@ -207,6 +245,10 @@ test.describe('Barcode symbology', () => {
             'byte run keeps weak run: true', 'two digit tail: true', 'three digit tail: true',
             'byte run keeps six letters: true', 'byte run yields to seven letters: true',
             'byte run keeps three trailing letters: true', 'byte run yields to four trailing letters: true',
+            'letters carry a short digit tail: true', 'letters then six trailing digits: true',
+            'letters carry a short digit middle: true',
+            'five leading digits stay in letters: true', 'six leading digits open numeric: true',
+            'three leading digits before bytes: true', 'two leading digits before bytes: true',
         ]);
     });
 

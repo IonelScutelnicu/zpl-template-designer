@@ -832,6 +832,11 @@ function buildBwipOptions(element, data) {
     if (element.inputMode === 'M' && element.qrManualMode === 'N') {
       opts.text = opts.text.replace(/\D/gu, '');
     }
+    // Manual alphanumeric upper-cases the data and drops what the mode cannot hold.
+    // Measured on Labelary: `MM,Aabc|123` encodes ABC123.
+    if (element.inputMode === 'M' && element.qrManualMode === 'A') {
+      opts.text = opts.text.toUpperCase().replace(/[^0-9A-Z $%*+\-./:]/gu, '');
+    }
     if (element.inputMode === 'M' && element.qrManualMode === 'B') {
       // Manual byte mode prefixes the segment with a four-digit byte count.
       // Zebra consumes that count and then chooses the most compact QR segment
@@ -1034,7 +1039,10 @@ function qrZplMode(element, text) {
     // Kanji never reaches here (qrPrintsNothing keeps a K field off the canvas),
     // which also keeps bwip's kanji encoder out of the picture — it spins forever
     // on an odd byte count instead of failing.
-    return element.qrManualMode === 'N' ? 'N' : 'A';
+    if (element.qrManualMode === 'N') return 'N';
+    // Manual A still breaks digit runs out into numeric segments, by the automatic
+    // thresholds below: measured, `MM,A12345678ABCDEF` encodes N:8,A:6 and
+    // `MM,AABC123456789DEF` A:3,N:9,A:3, while `MM,AABCDEF1234` stays A:10.
   }
   if (!/^[\x00-\x7f]*$/u.test(text)) return undefined;
 
@@ -1051,8 +1059,13 @@ function qrZplMode(element, text) {
   const preferredMode = (offset, endsByteRun) => {
     const numericLength = runLength(offset, isNumeric);
     const endsText = offset + numericLength === text.length;
-    const shortestTail = endsByteRun ? NUMERIC_TAIL_AFTER_BYTE : 1;
-    if (numericLength >= 4 || (endsText && numericLength >= shortestTail)) {
+    // Digits needed to open a numeric segment here. A fresh one takes six before letters
+    // and three before bytes (measured: 12345ABCDEF is A:11, 123456ABCDEF is N:6,A:6,
+    // 123abc is N:3,B:3, 12abc is B:5); a byte run already under way yields to four.
+    const next = text[offset + numericLength];
+    const needed = endsText ? (endsByteRun ? NUMERIC_TAIL_AFTER_BYTE : 1)
+      : endsByteRun ? 4 : isAlpha(next) ? NUMERIC_SPLIT_AT_RUN_END : NUMERIC_TAIL_AFTER_BYTE;
+    if (numericLength && numericLength >= needed) {
       return { mode: 'N', length: numericLength };
     }
     // Letters needed for a run ending at `end` to stand as its own segment.
@@ -1061,7 +1074,11 @@ function qrZplMode(element, text) {
       return end === text.length ? ALPHA_TAIL_AFTER_BYTE : ALPHA_SPLIT_IN_BYTE_RUN;
     };
     const alphaLength = runLength(offset, isAlpha);
-    if (alphaLength >= alphaThreshold(offset + alphaLength)) return { mode: 'A', length: alphaLength };
+    // Digits right after the letters carry the run on (measured: ABCDEF1234 is A:10),
+    // so only a run that stops there stands alone; the mixed run below splits it.
+    if (alphaLength >= alphaThreshold(offset + alphaLength) && !isNumeric(text[offset + alphaLength] ?? '')) {
+      return { mode: 'A', length: alphaLength };
+    }
     let compatibleLength = runLength(offset, isAlnum);
     // A numeric run long enough to pay for its own mode switch ends the mixed run
     // rather than being carried at the alphanumeric rate.
