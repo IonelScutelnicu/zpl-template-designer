@@ -46,12 +46,16 @@ export class TextBlockRenderer {
     // reverse directions outright, which is why only the gap is read here.)
     const charGap = (effectiveCharGap(element) * scale) / scaleX;
 
-    // Wrap with hard-break; ^TB uses a constant block width for every line.
-    const lines = wrapStyledText(ctx, text, fontConfig, fontSize, scaleX, () => blockWidth, charGap);
+    // Wrap with hard-break; ^TB uses a constant block width for every line. Measured
+    // on Labelary, and unlike ^FB, it keeps leading spaces and also breaks after , - /.
+    const lines = wrapStyledText(ctx, text, fontConfig, fontSize, scaleX, () => blockWidth, charGap,
+      { keepLeadingSpace: true, breakAfter: /(?<=[,\/-])/ });
 
-    // ^TB truncates text that exceeds the block height
+    // ^TB truncates at the block height, but a line that starts inside the block still
+    // prints, clipped at its bottom edge: measured, ^AFN,26 in a 40-dot block shows two
+    // lines, the second cut at 40, and a 26-dot block shows one.
     const baseLineHeight = resolveFontLineHeight(fontMetrics, 1, scale, 'textBlockLineHeightRatio', 'fontSize');
-    const maxVisibleLines = Math.max(1, Math.floor(blockHeight / baseLineHeight));
+    const maxVisibleLines = Math.max(1, Math.ceil(blockHeight / baseLineHeight));
     const visibleLines = lines.slice(0, maxVisibleLines);
 
     const orientation = element.orientation || 'N';
@@ -101,6 +105,11 @@ export class TextBlockRenderer {
     const drawShape = (targetCtx, color) => {
       targetCtx.save();
       applyRotation(targetCtx, x, y);
+      // Only the bottom edge is measured; the browser font's ink can rise a hair
+      // above the block top, which the printer's cell never does.
+      targetCtx.beginPath();
+      targetCtx.rect(-blockWidth, -blockHeight, 3 * blockWidth, 2 * blockHeight);
+      targetCtx.clip();
       drawLines(targetCtx, 0, 0, color);
       targetCtx.restore();
     };

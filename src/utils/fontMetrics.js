@@ -452,10 +452,13 @@ export function styledTextAdvance(ctx, text, fontConfig, fontSize, scaleX, charG
  * @param {number} scaleX
  * @param {(lineIndex: number) => number} lineMaxWidth  Max width (post-scaleX) for
  *        the line at the given index; lets callers vary it (e.g. hanging indent).
+ * @param {number} [charGap]
+ * @param {{keepLeadingSpace?: boolean, breakAfter?: RegExp}} [options] ^TB's rules:
+ *        it keeps a segment's leading spaces and also breaks after `,` `-` `/`.
  * @returns {Array<{text: string, termination: 'soft'|'forced'|'hard'|'end'}>} The wrapped
  *          lines and how each line ended.
  */
-export function wrapStyledTextDetailed(ctx, text, fontConfig, fontSize, scaleX, lineMaxWidth, charGap = 0) {
+export function wrapStyledTextDetailed(ctx, text, fontConfig, fontSize, scaleX, lineMaxWidth, charGap = 0, options = {}) {
   const measure = (s) => styledTextAdvance(ctx, s, fontConfig, fontSize, scaleX, charGap);
 
   // Hard-break a word that exceeds maxWidth into character-level chunks.
@@ -492,9 +495,17 @@ export function wrapStyledTextDetailed(ctx, text, fontConfig, fontSize, scaleX, 
     }
 
     let currentLine = '';
+    const lead = options.keepLeadingSpace ? segment.match(/^ */)[0] : '';
+    // Each piece carries the separator that joins it to the one before: a space
+    // between words, nothing after a breakAfter character inside one.
+    const pieces = segment.slice(lead.length).split(' ').flatMap(word => {
+      const parts = options.breakAfter ? word.split(options.breakAfter).filter(Boolean) : [word];
+      return (parts.length ? parts : ['']).map((text, i) => ({ text, sep: i ? '' : ' ' }));
+    });
+    if (lead) pieces[0].text = lead + pieces[0].text;
 
-    segment.split(' ').forEach(word => {
-      const testLine = currentLine + (currentLine ? ' ' : '') + word;
+    pieces.forEach(({ text: word, sep }) => {
+      const testLine = currentLine + (currentLine ? sep : '') + word;
       if (measure(testLine) > lineMaxWidth(lines.length) && currentLine) {
         lines.push({ text: currentLine, termination: 'soft' });
         currentLine = word;
@@ -522,8 +533,8 @@ export function wrapStyledTextDetailed(ctx, text, fontConfig, fontSize, scaleX, 
 /**
  * String-only wrapper retained for callers that do not need line-break provenance.
  */
-export function wrapStyledText(ctx, text, fontConfig, fontSize, scaleX, lineMaxWidth, charGap = 0) {
-  return wrapStyledTextDetailed(ctx, text, fontConfig, fontSize, scaleX, lineMaxWidth, charGap)
+export function wrapStyledText(ctx, text, fontConfig, fontSize, scaleX, lineMaxWidth, charGap = 0, options) {
+  return wrapStyledTextDetailed(ctx, text, fontConfig, fontSize, scaleX, lineMaxWidth, charGap, options)
     .map(line => line.text);
 }
 
