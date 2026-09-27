@@ -99,6 +99,11 @@ export function decodeFieldData(value, indicator = DEFAULT_HEX_INDICATOR, encodi
         i += 2;
         continue;
       }
+      // Not a full escape: measured on Labelary, the indicator is dropped either way,
+      // along with a lone hex digit after it (`A_zB` prints AzB, `A_bzB` prints AzB,
+      // `A_4` prints A), and scanning resumes at the next character.
+      if (/^[0-9A-Fa-f]/.test(hex)) i += 1;
+      continue;
     }
 
     flushBytes(bytes, parts, encoding);

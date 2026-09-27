@@ -488,7 +488,8 @@ test.describe('ZPL Output - Generation and Validation', () => {
             });
 
             expect(result).toEqual([
-                { type: 'TEXT', content: '^°_zz', symbology: null },
+                // `_zz` is no escape: Labelary prints it as `zz`, the indicator dropped.
+                { type: 'TEXT', content: '^°zz', symbology: null },
                 { type: 'TEXT', content: 'Tilde ~ Inserted', symbology: null },
                 { type: 'BARCODE', content: '^~_', symbology: 'CODE128' },
                 { type: 'QRCODE', content: 'URL^é', symbology: 'QR' },
