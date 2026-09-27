@@ -17,3 +17,13 @@ test('rounds decimal field origins, box dimensions and barcode heights', async (
     expect(elements[2]).toMatchObject({ height: 101 });
     expect(elements[3]).toMatchObject({ x: 11, fontSize: 31, fontWidth: 20 });
 });
+
+// Measured on Labelary: a truncated one-letter command is skipped, not preserved.
+test('skips a truncated one-letter command instead of turning the field into RAW', async ({ page }) => {
+    const elements = await page.evaluate(async () => {
+        const { ZPLParser } = await import('/src/services/ZPLParser.js');
+        return new ZPLParser().parse('^XA^FO50,150^A0N,35,31^FDA^F\n^FS^FO50,205^A0N,40,35^FDB^FS^XZ').elements
+            .map((e: any) => `${e.type}:${e.content ?? ''}`);
+    });
+    expect(elements).toEqual(['TEXT:A', 'TEXT:B']);
+});

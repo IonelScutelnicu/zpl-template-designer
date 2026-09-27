@@ -469,6 +469,13 @@ export class ZPLParser {
     }
     for (const token of tokens) {
       if (token.command === 'DG') continue;
+      // Every command but ^A has a two-letter name, so a one-letter one is a truncated
+      // command the printer skips: measured on Labelary, `^FDFont U,35x31^F` then
+      // `^FO…^FDFont U,40x35^FS` prints the second field as if the ^F were absent.
+      if (token.command.length === 1 && token.command !== 'A') {
+        state.warnings.push({ command: `${token.prefix}${token.command}`, message: `Ignored incomplete command "${token.prefix}${token.command}"` });
+        continue;
+      }
       // Check for unknown commands. ^B is only "known" for ^B0 (Aztec), ^B1 (Code 11),
       // ^B2 (Interleaved 2 of 5), ^B3 (Code 39), ^B4 (Code 49), ^B5 (Planet Code), ^B7
       // (PDF417), ^B8 (EAN-8) and ^B9 (UPC-E); other numeric variants (^B6, …) have no
