@@ -79,3 +79,25 @@ test('Data Matrix escape sequences decode like the printer', async ({ page }) =>
     });
     expect(same).toEqual([true, true, true, true]);
 });
+
+// Codewords decoded from Labelary: the two leftover values are padded with Shift 1
+// (C40/Text value 0) into a final triplet, then unlatched (254).
+test('Data Matrix pads a two-value C40/Text ending with Shift 1 (vendor patch guard)', async ({ page }) => {
+    await page.goto('/');
+    const same = await page.evaluate(async () => {
+        const [{ getBarcodeGeometry }, { default: bwip }] = await Promise.all([
+            import('/src/utils/barcodeGeometry.js'), import('/src/vendor/bwip-js.mjs'),
+        ]);
+        const cases: Array<[string, number[]]> = [
+            ['ABCDEFGH', [230, 89, 233, 109, 36, 128, 73, 254]],
+            ['abcdefghijk', [239, 89, 233, 109, 36, 128, 95, 147, 129, 254]],
+        ];
+        return cases.map(([content, codewords]) => {
+            const geom: any = getBarcodeGeometry({ type: 'QRCODE', symbology: 'DATAMATRIX', content, quality: 200, moduleSize: 4 } as any);
+            const reference = bwip.raw({ bcid: 'datamatrix', raw: true,
+                text: codewords.map(cw => `^${String(cw).padStart(3, '0')}`).join('') })[0];
+            return JSON.stringify(geom.pixs) === JSON.stringify(reference.pixs);
+        });
+    });
+    expect(same).toEqual([true, true]);
+});

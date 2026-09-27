@@ -25186,6 +25186,15 @@ function bwipp_datamatrix() {
                     $_.done = true;
                 }
             }
+            // PATCHED(zebra-zpl-dm-c40-pad): with two C40/Text values left at the end of
+            // the data, ^BX completes the triplet with a Shift 1 pad and unlatches, where
+            // stock bwip backs up and re-encodes those characters in ASCII (same length,
+            // different codewords). Measured on Labelary for C40 and Text, 8/11/14 chars.
+            if ($_.zpltext && !$_.done && ($_.mode == $_.datamatrix_C || $_.mode == $_.datamatrix_T) &&
+                    $_.i == $_.msglen && $_.p % 3 == 2 && $_.p < $_.ctxvals.length) {
+                $put($_.ctxvals, $_.p, 0);
+                $_.p = $_.p + 1;
+            }
             if (!$_.done) { //#25706
                 for (;;) { //#25689
                     if (($_.p % 3) == 0) { //#25686

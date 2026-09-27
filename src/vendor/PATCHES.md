@@ -103,3 +103,20 @@ guarded by a regression test that fails if the patch is missing.
   off by default and enabled by the application's Data Matrix geometry path.
 - **Guard test:** `tests/e2e/datamatrix-encoder.spec.ts` compares every module
   against codewords decoded from the reference, including forced-size cases.
+
+## 6. Data Matrix two-value C40/Text ending
+
+- **File:** `bwipp.mjs`, `bwipp_datamatrix`, just before the end-of-data backup
+  (source ref `//#25706`), marked `PATCHED(zebra-zpl-dm-c40-pad)`.
+- **Change:** under the same opt-in `zpltext` option, when the data ends in C40 or
+  Text with exactly two values of an unfinished triplet, pad that triplet with a
+  Shift 1 (value 0) and let the normal unlatch follow.
+- **Why:** Zebra and Labelary finish that way (ISO/IEC 16022's two-values-remaining
+  rule). Stock bwip-js backs up and re-encodes those characters in ASCII, which
+  takes the same number of codewords but draws different modules (measured on
+  Labelary for `ABCDEFGH`, `ABCDEFGHIJK`, `abcdefgh`, `abcdefghijk`, and the
+  Colissimo label's `…MARIEDUPONT`).
+- **Scope:** only endings with two leftover C40/Text values; the one-value case is
+  patch 5, and full triplets are unchanged. Off unless `zpltext` is set.
+- **Guard test:** `tests/e2e/datamatrix-encoder.spec.ts` →
+  "Data Matrix pads a two-value C40/Text ending with Shift 1 (vendor patch guard)".
