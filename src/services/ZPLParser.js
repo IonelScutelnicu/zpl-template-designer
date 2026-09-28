@@ -469,10 +469,11 @@ export class ZPLParser {
     }
     for (const token of tokens) {
       if (token.command === 'DG') continue;
-      // Every command but ^A has a two-letter name, so a one-letter one is a truncated
-      // command the printer skips: measured on Labelary, `^FDFont U,35x31^F` then
-      // `^FO…^FDFont U,40x35^FS` prints the second field as if the ^F were absent.
-      if (token.command.length === 1 && token.command !== 'A') {
+      // Every command but ^A and the digit-named ^B0-^B9 (tokenized as B) has a
+      // two-letter name, so any other one-letter one is a truncated command the printer
+      // skips: measured on Labelary, `^FDFont U,35x31^F` then `^FO…^FDFont U,40x35^FS`
+      // prints the second field as if the ^F were absent.
+      if (token.command.length === 1 && token.command !== 'A' && token.command !== 'B') {
         state.warnings.push({ command: `${token.prefix}${token.command}`, message: `Ignored incomplete command "${token.prefix}${token.command}"` });
         continue;
       }
