@@ -579,26 +579,18 @@ export class ZPLParser {
         continue;
       }
 
-      // ^FO starts a new element group, and with it ends whichever one is open.
+      // ^FO positions the field; see _positionField for a field that is already open.
       if (token.command === 'FO') {
-        this._endOpenField(state, token);
         const parts = token.params.split(',');
-        state.currentGroup = {
+        state.currentGroup = this._positionField(state, token, {
           // Absolute dots: the ^LH in force here is added now and one adopted
           // home is subtracted at the end (_flattenLabelHome).
           x: (parseDots(parts[0]) || 0) + state.currentHome.x,
           y: (parseDots(parts[1]) || 0) + state.currentHome.y,
-          homeAtOpen: { ...state.currentHome },
-          commands: state.pendingFieldCommands,
-          sourceStart: this._groupSourceStart(state, token),
-          // Stands in for a field that never names a font: see the synthesised
-          // ^A token in _buildElement.
-          fwOrientation: state.fwOrientation,
           // ^FO carries the same z justification ^FT does; z=1 anchors the field's
           // right edge instead of its left. The vertical anchor stays the top.
           justify: this._readJustify(parts[2], state.fwJustify)
-        };
-        state.pendingFieldCommands = [];
+        });
         continue;
       }
 
@@ -606,7 +598,6 @@ export class ZPLParser {
       // normalized to the model's top-left when the group closes (see ^FS);
       // the rest still fall back to ^FO with the conversion warning.
       if (token.command === 'FT') {
-        this._endOpenField(state, token);
         const parts = token.params.split(',');
         const explicitJustify = (parts[2] || '').trim();
         if (explicitJustify === '2' && !state.ftAutoWarningAdded) {
@@ -624,7 +615,7 @@ export class ZPLParser {
         const rawY = parseDots(parts[1]);
         const cursorX = !Number.isFinite(rawX);
         const cursorY = !Number.isFinite(rawY);
-        state.currentGroup = {
+        state.currentGroup = this._positionField(state, token, {
           // Absolute dots, as ^FO above: the anchor is normalized in the same
           // space the printer's own edge clamp works in. The cursor is already
           // absolute and carries the home of whichever field set it, so ^LH is
@@ -632,10 +623,6 @@ export class ZPLParser {
           x: cursorX ? state.ftCursor.x : rawX + state.currentHome.x,
           y: cursorY ? state.ftCursor.y : rawY + state.currentHome.y,
           usedCursor: cursorX || cursorY,
-          homeAtOpen: { ...state.currentHome },
-          commands: state.pendingFieldCommands,
-          sourceStart: this._groupSourceStart(state, token),
-          fwOrientation: state.fwOrientation,
           isFT: true,
           // Only a value the printer actually reads counts as "the field pinned
           // its own justification"; anything else inherits the ^FW default.
@@ -645,8 +632,7 @@ export class ZPLParser {
           // auto is unreliable with variable fields, which every template here
           // has. The default itself comes from the last ^FW.
           justify: this._readJustify(parts[2], state.fwJustify)
-        };
-        state.pendingFieldCommands = [];
+        });
         // The conversion warning waits until the group closes: a group that
         // turns out to hold an unknown command is preserved verbatim as ^FT,
         // so nothing was converted and the warning would be false.
@@ -685,6 +671,10 @@ export class ZPLParser {
         token.charEncoding = state.charEncoding;
         token.nationalSet = state.nationalSet;
         state.currentGroup.commands.push(token);
+        // ^GF is the one field that prints the moment it is read and ends the field,
+        // ^FS or not. Measured on Labelary: `^FO0,0^GF…^FO20,20^GF…^XZ` prints both;
+        // ^GB, ^XG, ^IM and the rest print once, at the last origin.
+        if (token.command === 'GF') this._closeGroup(state, token.end);
         continue;
       }
 
@@ -746,12 +736,8 @@ export class ZPLParser {
   }
 
   /**
-   * End the field that is open, because a new one is starting (^FO/^FT) or the
-   * label is ending (^XZ). A field whose ^FS is missing still prints: the printer
-   * closes it when the next origin arrives, and Labelary renders such a template
-   * byte-identically with and without the ^FS. Without this, a group opened by
-   * ^FO/^FT was overwritten by the next one and its element vanished — not even
-   * kept as a RAW passthrough.
+   * End the field that is open because the label is ending (^XZ). A field whose
+   * ^FS is missing still prints: the printer closes it at the end of the label.
    *
    * @param {Object} state
    * @param {Object} token The command that ends the field. A field that
@@ -764,6 +750,32 @@ export class ZPLParser {
   _endOpenField(state, token) {
     this._promotePendingField(state, { requireData: true });
     this._closeGroup(state, token.start);
+  }
+
+  /**
+   * The group a ^FO/^FT positions. Only ^FS (or ^XZ) ends a field, so while one is
+   * still open a new origin just moves it: its commands carry on and the field prints
+   * once, at the last origin. Measured on Labelary: `^FO10,10^A0N,30^FDone^FO10,60^FS`
+   * prints "one" at 10,60, and `^FDone^FO10,60^A0N,30^FDtwo^FS` prints only "two".
+   *
+   * @param {Object} state
+   * @param {Object} token The ^FO/^FT token.
+   * @param {Object} position The origin fields the token sets (x, y, justify, …).
+   */
+  _positionField(state, token, position) {
+    const open = state.currentGroup;
+    const group = {
+      ...position,
+      homeAtOpen: { ...state.currentHome },
+      commands: open ? open.commands : state.pendingFieldCommands,
+      sourceStart: open ? open.sourceStart : this._groupSourceStart(state, token),
+      hasUnknown: open?.hasUnknown,
+      // Stands in for a field that never names a font: see the synthesised
+      // ^A token in _buildElement.
+      fwOrientation: state.fwOrientation
+    };
+    state.pendingFieldCommands = [];
+    return group;
   }
 
   /**
@@ -1365,14 +1377,14 @@ export class ZPLParser {
       || (cmd === 'FD' && (command === 'FV' || command === 'SN'));
     const hasCommand = (cmd) => commands.some(c => matches(c.command, cmd));
     const getCommand = (cmd) => {
-      // A second ^FD in one field overwrites the first on the printer, so the data
-      // command is read from the end; every other command keeps its first occurrence.
+      // A repeated command in one field overwrites the earlier one on the printer
+      // (`^GB50,20^FO…^GB30,30^FS` prints the 30x30 box), so every command is read from the end.
       if (cmd === 'FD') {
         const last = lastFieldDataToken(commands);
         if (last?.command === 'SN') return { ...last, params: last.params.split(',')[0] };
         if (last) return last;
       }
-      return commands.find(c => matches(c.command, cmd));
+      return commands.findLast(c => matches(c.command, cmd));
     };
     const fhToken = getCommand('FH');
     // ^LRY reverse-prints every field that follows it — Zebra: "identical to placing
@@ -1416,9 +1428,9 @@ export class ZPLParser {
       return this._parseGraphicBox(group, getCommand('GB'), hasReverse);
     }
 
-    // Every modelled field below this point needs field data. A barcode command
-    // abandoned by the next ^FO/^FT prints nothing; building it with empty data
-    // can instead create a large, valid-looking symbol.
+    // Every modelled field below this point needs field data. A barcode field
+    // that never gets any prints nothing; building it with empty data can
+    // instead create a large, valid-looking symbol.
     if (!hasCommand('FD')) return null;
 
     if (hasCommand('GS')) {
@@ -1926,7 +1938,9 @@ export class ZPLParser {
     // ^FB ignores physical line breaks in ^FD; only \& creates a field-block
     // break. Discard source formatting before decoding the explicit escapes.
     // The backslash stays: it is ^FB's escape character, whatever glyph the set gives it.
-    let fdContent = applyNationalSet(this._decodeFieldDataToken(fdToken, fhToken), fdToken?.nationalSet, '\\');
+    // An escaped backslash (\\) is a printable one, though, and takes the set's glyph.
+    let fdContent = applyNationalSet(this._decodeFieldDataToken(fdToken, fhToken), fdToken?.nationalSet, '\\')
+      .replace(/\\([\s\S])/g, (pair, next) => (next === '\\' ? `\\${applyNationalSet(next, fdToken?.nationalSet)}` : pair));
     fdContent = fdContent.replace(/\r\n?|\n/g, '');
 
     // A trailing \& terminates the field's last line without creating another one, so

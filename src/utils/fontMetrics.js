@@ -47,6 +47,7 @@ export function resolveFontMetrics(element, labelSettings, scale = 1) {
       family: `'${customFontFamily(custom.source)}'`,
       aspectRatio: 1,
       baselineRatio: 0.75,
+      realBackslash: true,
       textBlockLineHeightRatio: customFontLineHeightRatio(custom.source) || 1,
     }
     : ZPL_FONTS[renderFontId] || ZPL_FONTS['default'];
@@ -382,15 +383,17 @@ function hasRuleChar(text, rules) {
   return false;
 }
 
-// Characters the printer draws that a browser font renders as nothing. Measured on
-// Labelary: byte 7F prints ⌂ (blank in fonts E and H, flagged blankDel) and code page
-// 850's soft hyphen (F0) a plain hyphen in every font. Mapped only for drawing, so
-// field data keeps the real bytes.
-const PRINTED_AS_RE = /[\x7f­]/g;
+// Characters the printer draws differently from a browser font. Measured on Labelary:
+// byte 7F prints ⌂ (blank in fonts E and H, flagged blankDel), code page 850's soft
+// hyphen (F0) a plain hyphen in every font, and the backslash ¢ in every built-in
+// font but E and H (flagged realBackslash, as are downloaded TTFs), at any ^CI and
+// density. Mapped only for drawing, so field data keeps the real bytes.
+const PRINTED_AS_RE = /[\x7f­\\]/g;
 
 function printedText(text, fontConfig) {
   return String(text ?? '').replace(PRINTED_AS_RE, ch =>
-    (ch === '­' ? '-' : fontConfig?.blankDel ? ' ' : '⌂'));
+    (ch === '­' ? '-' : ch === '\\' ? (fontConfig?.realBackslash ? ch : '¢')
+      : fontConfig?.blankDel ? ' ' : '⌂'));
 }
 
 /**

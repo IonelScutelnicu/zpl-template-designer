@@ -1323,7 +1323,7 @@ export function getBarcodeGeometry(element, previewData = {}) {
   // Every option that changes the symbol has to appear here. ^B7's r (opts.rows)
   // is one of them: it sizes the stack independently of the column count, so
   // without it two PDF417s differing only in rows share whichever rendered first.
-  const key = `${opts.bcid}|${opts.text}|${opts.eclevel ?? ''}|${opts.zplmode ?? ''}|${opts.columns || ''}|${opts.rows || ''}|${opts.version || ''}|${opts.format || ''}|${opts.layers ?? ''}|${opts.includetext ? 'text' : ''}|${opts.includecheck ? 'chk' : ''}|${opts.checktype || ''}|${opts.mode ?? ''}|${ratioKey}|${element.hideCheckDigit && !element.printTextAbove ? 'nochk' : ''}`;
+  const key = `${opts.bcid}|${opts.text}|${opts.eclevel ?? ''}|${opts.zplmode ?? ''}|${opts.columns || ''}|${opts.rows || ''}|${opts.version || ''}|${opts.format || ''}|${opts.layers ?? ''}|${opts.includetext ? 'text' : ''}|${opts.includecheck ? 'chk' : ''}|${opts.checktype || ''}|${opts.mode ?? ''}|${opts.parsefnc ? 'fnc' : ''}|${ratioKey}|${element.hideCheckDigit && !element.printTextAbove ? 'nochk' : ''}`;
   const cached = geomCache.get(key);
   if (cached) return cached;
 

@@ -25,6 +25,8 @@ async function parse(page: any, zpl: string) {
                 text: e.text,
                 widthDots: e.widthDots,
                 heightDots: e.heightDots,
+                width: e.width,
+                height: e.height,
             })),
             warnings: result.warnings.map((w: any) => w.command),
         };
@@ -94,14 +96,13 @@ test.describe('^XZ ends a field that omitted its ^FS', () => {
 });
 
 /**
- * The same contract mid-label: a new ^FO/^FT ends the field before it.
+ * Mid-label, only ^GF ends a field that omitted its ^FS.
  *
- * The group opened by ^FO/^FT used to be overwritten by the next one, so every
- * unterminated field except the last was silently discarded. ^GF is the type
- * most exposed to it — its payload lives in its own params, so nothing else in
- * the stream hints the field is still open — but it is not ^GF-specific.
+ * Every other field stays open: a new ^FO/^FT just moves it, its commands carry
+ * on, and it prints once at the last origin. ^GF prints the moment it is read.
+ * All expectations measured on Labelary.
  */
-test.describe('^FO/^FT ends a field that omitted its ^FS', () => {
+test.describe('a field that omitted its ^FS mid-label', () => {
     test.beforeEach(async ({ page }) => {
         await page.goto('/');
     });
@@ -118,15 +119,27 @@ test.describe('^FO/^FT ends a field that omitted its ^FS', () => {
         expect(warnings).toEqual([]);
     });
 
-    test('a text field followed by another ^FO is imported, not dropped', async ({ page }) => {
+    test('a text field followed by another ^FO is overwritten by it', async ({ page }) => {
         const { elements, warnings } = await parse(page, '^XA^FO0,0^A0N,20,20^FDone^FO20,20^A0N,20,20^FDtwo^FS^XZ');
-        expect(elements).toMatchObject([
-            { type: 'TEXT', x: 0, y: 0, content: 'one' },
-            { type: 'TEXT', x: 20, y: 20, content: 'two' },
-        ]);
+        expect(elements).toMatchObject([{ type: 'TEXT', x: 20, y: 20, content: 'two' }]);
         expect(warnings).toEqual([]);
-        const withFS = await parse(page, '^XA^FO0,0^A0N,20,20^FDone^FS^FO20,20^A0N,20,20^FDtwo^FS^XZ');
-        expect(elements).toEqual(withFS.elements);
+    });
+
+    test('a new ^FO moves the open field, keeping its data', async ({ page }) => {
+        const { elements } = await parse(page, '^XA^FO10,10^A0N,30,30^FDone^FO10,60^A0N,30,30^FS^XZ');
+        expect(elements).toMatchObject([{ type: 'TEXT', x: 10, y: 60, content: 'one' }]);
+    });
+
+    test('a repeated ^GB prints only the last box, at the last origin', async ({ page }) => {
+        const { elements } = await parse(page, '^XA^FO10,10^GB50,20,2^FO100,60^GB40,30,2^FS^XZ');
+        expect(elements).toMatchObject([{ type: 'BOX', x: 100, y: 60, width: 40, height: 30 }]);
+        expect(elements).toHaveLength(1);
+    });
+
+    test("a ^GF takes the open field's last origin and ends it", async ({ page }) => {
+        const { elements } = await parse(page, '^XA^FO10,10^A0N,30,30^FDone^FO100,60^GFA,8,8,2,F0F0F0F0F0F0F0F0^FS^XZ');
+        expect(elements).toMatchObject([{ type: 'GRAPHIC', x: 100, y: 60 }]);
+        expect(elements).toHaveLength(1);
     });
 
     test('an abandoned barcode command does not create an empty symbol', async ({ page }) => {
@@ -152,20 +165,17 @@ test.describe('^FO/^FT ends a field that omitted its ^FS', () => {
         ]);
     });
 
-    test('a preserved group stops short of the next ^FO', async ({ page }) => {
+    test('a preserved group runs on through the next ^FO to the ^FS', async ({ page }) => {
         const { elements, warnings } = await parse(page, '^XA^FO10,10^RFW,H^FDx^FO50,50^A0N,20,20^FDhi^FS^XZ');
-        expect(elements).toMatchObject([
-            { type: 'RAW', text: '^FO10,10^RFW,H^FDx' },
-            { type: 'TEXT', x: 50, y: 50, content: 'hi' },
-        ]);
+        expect(elements).toMatchObject([{ type: 'RAW', text: '^FO10,10^RFW,H^FDx^FO50,50^A0N,20,20^FDhi^FS' }]);
         expect(warnings).toEqual(['^RF']);
     });
 
-    test('the ^FT anchor inversion still runs when a ^FT ends the field', async ({ page }) => {
+    test('a repeated ^FT prints once, anchored at the last one', async ({ page }) => {
         const { elements } = await parse(page, '^XA^FT100,200^A0N,20,20^FDhi^FT100,300^A0N,20,20^FDbye^FS^XZ');
-        const withFS = await parse(page, '^XA^FT100,200^A0N,20,20^FDhi^FS^FT100,300^A0N,20,20^FDbye^FS^XZ');
-        expect(elements[0].y).toBeLessThan(200);
-        expect(elements).toEqual(withFS.elements);
+        const lastOnly = await parse(page, '^XA^FT100,300^A0N,20,20^FDbye^FS^XZ');
+        expect(elements[0].y).toBeLessThan(300);
+        expect(elements).toEqual(lastOnly.elements);
     });
 
     test('the reported template round-trips with its graphic intact', async ({ page }) => {

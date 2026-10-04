@@ -80,6 +80,18 @@ test('Data Matrix escape sequences decode like the printer', async ({ page }) =>
     expect(same).toEqual([true, true, true, true]);
 });
 
+test('Data Matrix literal ^FNC1 text and a ~1 escape do not share a cached symbol', async ({ page }) => {
+    await page.goto('/');
+    const differ = await page.evaluate(async () => {
+        const { getBarcodeGeometry } = await import('/src/utils/barcodeGeometry.js');
+        const geom = (content: string) => (getBarcodeGeometry({
+            type: 'QRCODE', symbology: 'DATAMATRIX', content, quality: 200, moduleSize: 6,
+        } as any) as any).pixs.join('');
+        return geom('^FNC1ABC') !== geom('~1ABC');
+    });
+    expect(differ).toBe(true);
+});
+
 // Codewords decoded from Labelary: the two leftover values are padded with Shift 1
 // (C40/Text value 0) into a final triplet, then unlatched (254).
 test('Data Matrix pads a two-value C40/Text ending with Shift 1 (vendor patch guard)', async ({ page }) => {

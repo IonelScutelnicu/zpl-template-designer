@@ -456,6 +456,7 @@ export const ZPL_FONTS = {
   'E': {
     family: '"OCRB", "Lucida Console", monospace',
     blankDel: true, // byte 7F prints blank, not the ⌂ other fonts show (measured on Labelary)
+    realBackslash: true, // prints \, not the ¢ other built-in fonts show (measured on Labelary)
     weight: 'normal',
     monospace: true,
     xOffset: -0.15,
@@ -646,6 +647,7 @@ export const ZPL_FONTS = {
   'H': {
     family: '"OCRA", "Lucida Console", monospace',
     blankDel: true, // byte 7F prints blank (measured on Labelary)
+    realBackslash: true, // prints \ (measured on Labelary)
     weight: 'normal',
     monospace: true,
     xOffset: -0.164,

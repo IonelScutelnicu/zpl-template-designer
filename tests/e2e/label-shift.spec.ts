@@ -64,9 +64,10 @@ test.describe('Label Shift import and editing', () => {
     });
 
     test('applies commands inside a field and closes implicit fields', async ({ page }) => {
+        // No ^FS: the second ^FO moves the same field, which prints once (measured on Labelary).
         const r = await roundTrip(page, '^XA^FO100,10^GB20,20,2^LS60^FO100,60^GB20,20,2^XZ');
         expect(r.first.labelSettings.labelShift).toBe(60);
-        expect(r.first.elements.map((e: any) => e.x)).toEqual([100, 100]);
+        expect(r.first.elements.map((e: any) => [e.x, e.y])).toEqual([[100, 60]]);
         expect(r.first.warnings).toEqual([]);
     });
 

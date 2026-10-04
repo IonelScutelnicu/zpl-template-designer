@@ -74,6 +74,7 @@ test('validation switches keep their order without swallowing fields or duplicat
         ['^FO10,10^CVY^RFW,H^FD123^FS'],
         ['^CVN'],
         ['^CVY', 'TEXT'],
-        ['^CVY', 'QRCODE', '^CVN', 'QRCODE'],
+        // No ^FS: the second ^FO moves the same field, which prints once (measured on Labelary).
+        ['^CVY', '^CVN', 'QRCODE'],
     ]);
 });
