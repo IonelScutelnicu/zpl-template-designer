@@ -468,6 +468,9 @@ test.describe('^FT field typeset — text', () => {
         const r = await page.evaluate(async () => {
             const { ZPLParser } = await import('/src/services/ZPLParser.js');
             const { SerializationService } = await import('/src/services/SerializationService.js');
+            const { ensureFontLoaded } = await import('/src/utils/fontLoader.js');
+            // N/I measure the advance in OCR-B; the fallback face backs up 50, not 60.
+            await ensureFontLoaded('E');
             const parser = new ZPLParser();
             const serializer = new SerializationService();
             const sources = [
