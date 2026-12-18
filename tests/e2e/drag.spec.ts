@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PropertiesPanel, Canvas, ZPLOutput } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, Canvas, ZPLOutput, openTab } from '../page-objects';
 
 test.describe('Drag - Element Position', () => {
     let elementsPanel: ElementsPanel;
@@ -626,7 +626,7 @@ test.describe('Drag - Element Position', () => {
     // at its drawn row, not its stored y.
     async function setLabelTop(page: import('@playwright/test').Page, value: number): Promise<void> {
         // The Offsets section is collapsed by default.
-        await page.locator('details[data-fs-tab="offsets"] summary').click();
+        await openTab(page, 'offsets');
         await page.locator('#label-top').fill(String(value));
         await page.locator('#label-top').dispatchEvent('input');
         await canvas.waitForReady();

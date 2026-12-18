@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { Canvas, ElementsPanel, PropertiesPanel, ZPLOutput } from '../page-objects';
+import { Canvas, ElementsPanel, PropertiesPanel, ZPLOutput, openTab } from '../page-objects';
 
 /**
  * Canvas rotation — the view-only quarter-turn of the preview stage.
@@ -50,6 +50,7 @@ test.describe('Canvas rotation', () => {
 
     /** Set the label to a tall portrait shape — the case this feature is for. */
     const useTallLabel = async (page) => {
+        await openTab(page, 'label-setup');
         await page.locator('#label-width').fill('40');
         await page.locator('#label-width').dispatchEvent('input');
         await page.locator('#label-height').fill('100');
@@ -64,7 +65,7 @@ test.describe('Canvas rotation', () => {
         propertiesPanel = new PropertiesPanel(page);
         zplOutput = new ZPLOutput(page);
         await canvas.waitForReady();
-        // Defensive: rotation is module-global on app.js, like fullscreen.
+        // Defensive: rotation is module-global on app.js.
         await setRotation(page, 0);
     });
 
@@ -342,7 +343,7 @@ test.describe('Canvas rotation', () => {
             await useTallLabel(page);
             await elementsPanel.addBoxElement();
             await page.waitForTimeout(300);
-            await canvas.clickAtLabelCoords(30, 30);
+            await canvas.clickAtLabelCoords(100, 75)
             await page.waitForTimeout(200);
 
             for (const angle of [0, 90, 180, 270]) {

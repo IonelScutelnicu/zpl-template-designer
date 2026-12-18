@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, ZPLOutput, buildSquarePngBuffer } from '../page-objects';
+import { ElementsPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
 
 // A real-world 200×28 dot logo (25 bytes/row, 700 bytes) using Zebra's ACS
 // run-length compression: G-Y/g-z repeat counts and ',' row-fill terminators.
@@ -603,10 +603,11 @@ test.describe('ZPL Output - Generation and Validation', () => {
             await elementsPanel.addTextElement();
 
             // Expand Printer Configuration section which is closed by default
-            await page.locator('details[data-fs-tab="print-config"] summary').click();
+            await openTab(page, 'print-config');
         });
 
         test('should update ^PW when label width is changed', async ({ page }) => {
+            await openTab(page, 'label-setup');
             const widthInput = page.locator('#label-width');
             await widthInput.fill('50');
             await widthInput.dispatchEvent('change');
@@ -617,6 +618,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should update ~SD when media darkness is changed', async ({ page }) => {
+            await openTab(page, 'print-config');
             const darknessInput = page.locator('#media-darkness');
             await darknessInput.fill('15');
             await darknessInput.dispatchEvent('change');
@@ -625,6 +627,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should update ^PR when print speed is changed', async ({ page }) => {
+            await openTab(page, 'print-config');
             const speedInput = page.locator('#print-speed');
             await speedInput.fill('6');
             await speedInput.dispatchEvent('change');
@@ -634,18 +637,20 @@ test.describe('ZPL Output - Generation and Validation', () => {
 
         test('should update ^PO when orientation is changed', async ({ page }) => {
             // Use the label-level orientation button (no data-tooltip) vs element-level (has data-tooltip)
+            await openTab(page, 'print-config');
             await page.locator('[data-orientation="I"]:not([data-tooltip])').click();
             await zplOutput.verifyZPLContains('^POI');
         });
 
         test('should update ^PM when mirror is changed', async ({ page }) => {
+            await openTab(page, 'print-config');
             await page.locator('[data-mirror="Y"]').click();
             await zplOutput.verifyZPLContains('^PMY');
         });
 
         test('should update ^LH value when homeX is changed', async ({ page }) => {
             // Expand the Offsets section (collapsed by default)
-            await page.locator('details[data-fs-tab="offsets"] summary').click();
+            await openTab(page, 'offsets');
             await page.locator('#home-x').fill('20');
             await page.locator('#home-x').dispatchEvent('input');
             const zpl = await zplOutput.getZPLCode();
@@ -654,7 +659,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
 
         test('should update ^LH value when homeY is changed', async ({ page }) => {
             // Expand the Offsets section (collapsed by default)
-            await page.locator('details[data-fs-tab="offsets"] summary').click();
+            await openTab(page, 'offsets');
             await page.locator('#home-y').fill('30');
             await page.locator('#home-y').dispatchEvent('input');
             const zpl = await zplOutput.getZPLCode();
@@ -664,6 +669,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         test('should update ^PW when dpmm is changed', async ({ page }) => {
             // label-dpmm is a SELECT in Label Setup (open by default); select 12 dpmm
             // Default label width is 100mm; floor((100/25.4) * floor(12*25.4)) = floor((100/25.4)*304) = 1196 dots
+            await openTab(page, 'label-setup');
             await page.locator('#label-dpmm').selectOption('12');
             // A Text element is present, so changing density now prompts to rescale.
             // Keep elements as-is — this test only asserts ^PW tracks the new density.
@@ -673,6 +679,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should include slew speed in ^PR when changed', async ({ page }) => {
+            await openTab(page, 'print-config');
             await page.locator('#slew-speed').fill('6');
             await page.locator('#slew-speed').dispatchEvent('input');
             const zpl = await zplOutput.getZPLCode();
@@ -681,6 +688,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should include backfeed speed in ^PR when changed', async ({ page }) => {
+            await openTab(page, 'print-config');
             await page.locator('#backfeed-speed').fill('8');
             await page.locator('#backfeed-speed').dispatchEvent('input');
             const zpl = await zplOutput.getZPLCode();
@@ -689,6 +697,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should include ^PQ when print quantity is changed', async ({ page }) => {
+            await openTab(page, 'print-config');
             await page.locator('#print-quantity').fill('50');
             await page.locator('#print-quantity').dispatchEvent('input');
             const zpl = await zplOutput.getZPLCode();
@@ -696,6 +705,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should include ^PQ with pause count and replicates', async ({ page }) => {
+            await openTab(page, 'print-config');
             await page.locator('#print-quantity').fill('100');
             await page.locator('#print-quantity').dispatchEvent('input');
             await page.locator('#pause-count').fill('10');
@@ -713,6 +723,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should place ^PQ just before ^XZ', async ({ page }) => {
+            await openTab(page, 'print-config');
             await page.locator('#print-quantity').fill('5');
             await page.locator('#print-quantity').dispatchEvent('input');
             const zpl = await zplOutput.getZPLCode();
@@ -721,6 +732,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should use placeholder in ^PQ quantity when set', async ({ page }) => {
+            await openTab(page, 'print-config');
             await page.locator('#print-quantity').fill('1');
             await page.locator('#print-quantity').dispatchEvent('input');
             await page.locator('#print-quantity-placeholder').fill('qty');
@@ -735,7 +747,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         test.beforeEach(async ({ page }) => {
             await elementsPanel.addTextElement();
             // Expand Printer Configuration section which is closed by default
-            await page.locator('details[data-fs-tab="print-config"] summary').click();
+            await openTab(page, 'print-config');
         });
 
         test('should omit ^MN and ^LL when no media tracking is selected', async ({ page }) => {
@@ -749,6 +761,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should emit ^MNY when web gap media is selected', async ({ page }) => {
+            await openTab(page, 'label-setup');
             await page.locator('[data-media-tracking="Y"]').click();
             const zpl = await zplOutput.getZPLCode();
             expect(zpl).toContain('^MNY');
@@ -756,6 +769,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should emit ^MNN and ^LL for continuous media', async ({ page }) => {
+            await openTab(page, 'label-setup');
             await page.locator('[data-media-tracking="N"]').click();
             const zpl = await zplOutput.getZPLCode();
             expect(zpl).toContain('^MNN');
@@ -764,6 +778,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should emit ^MNM with no ^LL for mark sensing', async ({ page }) => {
+            await openTab(page, 'label-setup');
             await page.locator('[data-media-tracking="M"]').click();
             const zpl = await zplOutput.getZPLCode();
             expect(zpl).toContain('^MNM');
@@ -771,6 +786,7 @@ test.describe('ZPL Output - Generation and Validation', () => {
         });
 
         test('should toggle media tracking off when clicking the selected button again', async ({ page }) => {
+            await openTab(page, 'label-setup');
             const webGapButton = page.locator('[data-media-tracking="Y"]');
             await webGapButton.click();
             await expect(webGapButton).toHaveAttribute('aria-pressed', 'true');

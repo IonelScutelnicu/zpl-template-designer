@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { test as base, expect, Page } from '@playwright/test';
-import { ElementsPanel, EmbedHost } from '../page-objects';
+import { ElementsPanel, EmbedHost, openTab } from '../page-objects';
 import { setupLabelaryCacheInterceptor } from '../fixtures/labelary-cache';
 
 // The shared fixture's goto override waits for the app's viewReady marker,
@@ -93,7 +93,7 @@ test.describe('Embed mode', () => {
 
         await host.setPreviewDataBtn.click();
 
-        // The demo embeds with fullscreen=1, so the panel is reached from the
+        // The panel is reached from the
         // icon rail rather than by opening a <details>.
         await host.frame.locator('#fs-icon-rail [data-fs-tab="preview-data"]').click();
         const panel = host.frame.locator('#preview-data-panel');
@@ -436,7 +436,7 @@ test.describe('Embed mode', () => {
             const host = new EmbedHost(page);
             await host.goto();
 
-            // The demo launches fullscreen, which lands on Add element.
+            // The editor lands on Add element.
             const rail = host.frame.locator('#fs-icon-rail');
             await expect(rail.locator('[data-fs-tab="add"]')).toHaveClass(/active/);
             await expect(host.frame.locator('#label-width')).toBeHidden();
@@ -498,21 +498,6 @@ test.describe('Embed mode', () => {
             expect(result).toContain('previewData');
             // The panel the user was on is untouched.
             await expect(host.frame.locator('#fs-icon-rail [data-fs-tab="add"]')).toHaveClass(/active/);
-        });
-
-        test('outside fullscreen it opens the panel\'s accordion section', async ({ page }) => {
-            await page.goto('/embed/demo.html');
-            await page.locator('#fullscreen-cb').uncheck();
-            const host = new EmbedHost(page);
-            await expect(host.status).toHaveText('editor ready', { timeout: 15000 });
-
-            // Label Setup happens to start open; Font Settings does not.
-            await expect(host.frame.locator('#add-custom-font-btn')).toBeHidden();
-
-            await focusPanel(page, 'font');
-
-            await expect(host.frame.locator('#add-custom-font-btn')).toBeVisible();
-            await expect(host.frame.locator('#font-picker')).toBeVisible();
         });
 
         test('the SDK exposes it as handle.focusPanel()', async ({ page }) => {
@@ -609,7 +594,7 @@ test.describe('Embed mode', () => {
     });
 
     test('hiding the action bar gives its height back to the canvas', async ({ page }) => {
-        await page.goto('/?embed=1&hidePanels=actions&fullscreen=1');
+        await page.goto('/?embed=1&hidePanels=actions');
         await page.waitForFunction(() => document.documentElement.dataset.viewReady !== undefined);
 
         await expect(page.locator('#embed-actions')).toBeHidden();
@@ -617,15 +602,15 @@ test.describe('Embed mode', () => {
             getComputedStyle(document.documentElement).getPropertyValue('--embed-bar-h').trim()
         );
         expect(barVar).toBe('0px');
-        // Fullscreen canvas runs to the bottom edge again.
+        // The canvas runs to the bottom edge again.
         const card = await page.locator('#preview-card').boundingBox();
         expect(Math.round(card!.y + card!.height)).toBe(page.viewportSize()!.height);
     });
 
-    test('fullscreen embed leaves the page with nothing to scroll', async ({ page }) => {
-        // The action bar reserves its height as body padding-bottom, which in
-        // fullscreen is pure overflow — the fixed panels already stop at the bar.
-        await page.goto('/?embed=1&fullscreen=1');
+    test('leaves the page with nothing to scroll', async ({ page }) => {
+        // The fixed panels already stop at the action bar, so reserving its
+        // height anywhere in the page flow would be pure overflow.
+        await page.goto('/?embed=1');
         await page.waitForFunction(() => document.documentElement.dataset.viewReady !== undefined);
 
         const overflow = await page.evaluate(() => {
@@ -655,89 +640,32 @@ test.describe('Embed mode', () => {
         expect(url).not.toContain('actions');
     });
 
-    test('SDK fullscreen option reaches the editor as ?fullscreen=', async ({ page }) => {
-        const host = new EmbedHost(page);
-        await host.goto();
-
-        await page.evaluate(() => {
-            const container = document.createElement('div');
-            container.id = 'fs-container';
-            document.body.appendChild(container);
-            (window as any).ZplDesigner.embed({
-                container,
-                url: new URL('..', window.location.href).href,
-                fullscreen: true,
-            });
-        });
-
-        await expect(page.locator('#fs-container iframe')).toHaveAttribute('src', /fullscreen=1/);
-        await expect(page.frameLocator('#fs-container iframe').locator('#view-editor'))
-            .toHaveClass(/\bis-fullscreen\b/);
-    });
-
-    test('SDK hidePanels.fullscreenToggle pins the launch layout', async ({ page }) => {
-        const host = new EmbedHost(page);
-        await host.goto();
-
-        await page.evaluate(() => {
-            const container = document.createElement('div');
-            container.id = 'lock-container';
-            document.body.appendChild(container);
-            (window as any).ZplDesigner.embed({
-                container,
-                url: new URL('..', window.location.href).href,
-                fullscreen: true,
-                hidePanels: { fullscreenToggle: true },
-            });
-        });
-
-        await expect(page.locator('#lock-container iframe'))
-            .toHaveAttribute('src', /hidePanels=fullscreenToggle/);
-        const frame = page.frameLocator('#lock-container iframe');
-        // Launched in fullscreen with no way out — both buttons are gone.
-        await expect(frame.locator('#view-editor')).toHaveClass(/\bis-fullscreen\b/);
-        await expect(frame.locator('#fullscreen-exit-btn')).toBeHidden();
-        await expect(frame.locator('#fullscreen-toggle-btn')).toBeHidden();
-        // The editing surface is untouched.
-        await expect(frame.locator('#preview-card')).toBeVisible();
-    });
-
-    test('?embed=1&hidePanels=fullscreenToggle locks normal view too', async ({ page }) => {
-        await page.goto('/?embed=1&hidePanels=fullscreenToggle&fullscreen=0');
+    test('?embed=1&hidePanels=previewMode pins the editor to Edit mode', async ({ page }) => {
+        await page.goto('/?embed=1&hidePanels=previewMode');
         await page.waitForFunction(() => document.documentElement.dataset.viewReady !== undefined);
-        await expect(page.locator('#view-editor')).not.toHaveClass(/\bis-fullscreen\b/);
-        await expect(page.locator('#fullscreen-toggle-btn')).toBeHidden();
-        await expect(page.locator('#fullscreen-exit-btn')).toBeHidden();
-    });
-
-    for (const fullscreen of ['0', '1']) {
-        test(`?embed=1&hidePanels=previewMode pins the editor to Edit mode (fullscreen=${fullscreen})`, async ({ page }) => {
-            await page.goto(`/?embed=1&hidePanels=previewMode&fullscreen=${fullscreen}`);
-            await page.waitForFunction(() => document.documentElement.dataset.viewReady !== undefined);
-            // The whole switcher goes, wrapper included — in fullscreen that
-            // wrapper is the floating pill, which would otherwise stay behind.
-            await expect(page.locator('#preview-mode-switch')).toBeHidden();
-            // The mode it boots into is the mode it stays in, canvas editing untouched.
-            await expect(page.locator('#preview-container')).toHaveAttribute('data-mode', 'canvas');
-            await expect(page.locator('#label-canvas')).toBeVisible();
-            // Undo/redo/History stay in the last grid column: with the switcher
-            // gone they generate no box for auto-placement to skip over.
-            const gap = await page.evaluate(() => {
-                const header = document.querySelector('#preview-card > .border-b')!.getBoundingClientRect();
-                const controls = document.getElementById('header-controls')!.getBoundingClientRect();
-                return { toRightEdge: header.right - controls.right, inRightHalf: controls.left > header.left + header.width / 2 };
-            });
-            expect(gap.toRightEdge).toBeLessThan(32);
-            expect(gap.inRightHalf).toBe(true);
+        // The whole switcher goes, wrapper included — that
+        // wrapper is the floating pill, which would otherwise stay behind.
+        await expect(page.locator('#preview-mode-switch')).toBeHidden();
+        // The mode it boots into is the mode it stays in, canvas editing untouched.
+        await expect(page.locator('#preview-container')).toHaveAttribute('data-mode', 'canvas');
+        await expect(page.locator('#label-canvas')).toBeVisible();
+        // Undo/redo/History stay in the last grid column: with the switcher
+        // gone they generate no box for auto-placement to skip over.
+        const gap = await page.evaluate(() => {
+            const header = document.querySelector('#preview-card > .border-b')!.getBoundingClientRect();
+            const controls = document.getElementById('header-controls')!.getBoundingClientRect();
+            return { toRightEdge: header.right - controls.right, inRightHalf: controls.left > header.left + header.width / 2 };
         });
-    }
+        expect(gap.toRightEdge).toBeLessThan(32);
+        expect(gap.inRightHalf).toBe(true);
+    });
 
     // Every doc link is an anchor into docs.zebra.com, so one rule takes all
     // four surfaces they live on. They stay in the DOM — hence :visible.
     const docLinks = (page: Page) => page.locator('a[href*="docs.zebra.com"]:visible');
 
     test('?embed=1&hidePanels=docLinks drops every ZPL command reference link', async ({ page }) => {
-        await page.goto('/?embed=1&hidePanels=docLinks&fullscreen=0');
+        await page.goto('/?embed=1&hidePanels=docLinks');
         await page.waitForFunction(() => document.documentElement.dataset.viewReady !== undefined);
         const elementsPanel = new ElementsPanel(page);
         await elementsPanel.addTextElement();
@@ -749,9 +677,11 @@ test.describe('Embed mode', () => {
         await expect(page.locator('#zpl-doc-link')).toBeHidden();
 
         // Only the links go: every surface that carried one still works.
-        await expect(page.locator('#settings-card')).toBeVisible();
         await expect(page.locator('#zpl-card')).toBeVisible();
         await expect(page.locator('#properties-card')).toBeVisible();
+        await openTab(page, 'label-setup');
+        await expect(page.locator('#settings-card')).toBeVisible();
+        await expect(docLinks(page)).toHaveCount(0);
         await expect(page.getByText('Label Media Tracking (Optional)')).toBeVisible();
         await expect(page.locator('[data-media-tracking="Y"]')).toBeVisible();
         await expect(page.locator('[data-reverse="N"]')).toBeVisible();
@@ -759,7 +689,7 @@ test.describe('Embed mode', () => {
     });
 
     test('?embed=1 alone keeps the ZPL command reference links', async ({ page }) => {
-        await page.goto('/?embed=1&fullscreen=0');
+        await page.goto('/?embed=1');
         await page.waitForFunction(() => document.documentElement.dataset.viewReady !== undefined);
         const elementsPanel = new ElementsPanel(page);
         await elementsPanel.addTextElement();
@@ -771,7 +701,7 @@ test.describe('Embed mode', () => {
     });
 
     test('hidePanels=docLinks without embed=1 is inert', async ({ page }) => {
-        await page.goto('/?hidePanels=docLinks&fullscreen=0');
+        await page.goto('/?hidePanels=docLinks');
         await page.waitForFunction(() => document.documentElement.dataset.viewReady !== undefined);
         expect(await docLinks(page).count()).toBeGreaterThan(0);
     });
@@ -779,7 +709,7 @@ test.describe('Embed mode', () => {
     test('?embed=1&view=gallery still lands on the editor', async ({ page }) => {
         await page.goto('/?embed=1&view=gallery');
         await page.waitForFunction(() => document.documentElement.dataset.viewReady !== undefined);
-        await expect(page.locator('#view-editor')).toBeVisible();
+        await expect(page.locator('#preview-card')).toBeVisible();
         await expect(page.locator('#view-gallery')).toBeHidden();
     });
 

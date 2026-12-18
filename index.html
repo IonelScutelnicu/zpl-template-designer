@@ -16,16 +16,10 @@
   <script>
     // localStorage throws in sandboxed iframes without allow-same-origin.
     try {
-      if (localStorage.getItem('fullscreen') === '1') document.documentElement.classList.add('fs-restore');
       if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark');
     } catch (_) { }
     (() => {
       const params = new URLSearchParams(location.search);
-      // ?fullscreen=1|0 picks the launch layout for this load, overriding the
-      // stored preference — a sandboxed embed can't rely on localStorage.
-      const fullscreen = params.get('fullscreen');
-      if (fullscreen === '1') document.documentElement.classList.add('fs-restore');
-      else if (fullscreen === '0') document.documentElement.classList.remove('fs-restore');
       if (params.get('embed') !== '1') return;
       document.documentElement.classList.add('embed');
       // Panels the host chose to hide (?hidePanels=zplOutput,warnings). Applied
@@ -280,33 +274,6 @@
       animation: stored-graphic-flash 1.6s ease-out;
     }
 
-    #view-editor:not(.is-fullscreen) details[data-fs-tab="graphics"][open] {
-      position: fixed;
-      top: 96px;
-      left: 24px;
-      width: 290px;
-      max-height: calc(100dvh - 120px);
-      z-index: 35;
-      background: var(--d-surface, white);
-      border: 1px solid var(--d-border, #cbd5e1);
-      border-radius: 8px;
-      box-shadow: 0 8px 24px #0f172a26;
-      overflow: hidden;
-    }
-
-    .graphics-panel-content {
-      max-height: calc(100dvh - 180px);
-      overflow-y: auto;
-      overscroll-behavior: contain;
-    }
-
-    @media (max-width: 1023px) {
-      #view-editor:not(.is-fullscreen) details[data-fs-tab="graphics"][open] {
-        left: 16px;
-        width: min(290px, calc(100vw - 32px));
-      }
-    }
-
     @media (prefers-reduced-motion: reduce) {
       .stored-graphic-flash { animation: none; }
     }
@@ -330,30 +297,13 @@
       pointer-events: auto;
     }
 
-    /* Collapsed warnings panel (normal view): show only the header bar. */
-    #warnings-panel.warnings-collapsed #warnings-list {
-      display: none;
-    }
-
-    /* Collapse/expand chevron flips with the panel state (chevron-down when
-       collapsed = "expand", chevron-up when expanded = "collapse"). Driven by
-       CSS so it stays in sync whether toggled via the button or, in
-       fullscreen, the header click. */
+    /* Collapse/expand chevron flips with the panel state. Driven by CSS so it
+       stays in sync whether toggled via the button or the header click. */
     #warnings-toggle-icon {
       transition: transform 0.2s ease;
     }
 
-    /* Normal view: expanded by default → point up. */
-    #warnings-panel:not(.warnings-collapsed) #warnings-toggle-icon {
-      transform: rotate(180deg);
-    }
-
-    /* Fullscreen chip: collapsed by default (point down); expanded → up. */
-    #view-editor.is-fullscreen #warnings-panel #warnings-toggle-icon {
-      transform: rotate(0deg);
-    }
-
-    #view-editor.is-fullscreen #warnings-panel.fs-chip-expanded #warnings-toggle-icon {
+    #warnings-panel.fs-chip-expanded #warnings-toggle-icon {
       transform: rotate(180deg);
     }
 
@@ -426,41 +376,21 @@
     }
 
     /* ============================================================
-       Fullscreen mode — workspace layout state
-       Toggled by the .is-fullscreen class on #view-editor.
+       Editor layout — the canvas fills the area below the header and
+       every panel floats above it, anchored to the viewport edges.
        ============================================================ */
 
-    /* Suppress all transitions while restoring fullscreen on page load,
-       so the user never sees a normal-view → fullscreen animation. */
-    html.fs-restore * {
-      transition: none !important;
-    }
-
-    /* fs-only elements are hidden in normal view, shown in fullscreen.
-       Use !important to win over later rules that set display (like .fs-panel-header). */
-    .fs-only {
-      display: none !important;
-    }
-
-    #view-editor.is-fullscreen .fs-only {
-      display: flex !important;
-    }
-
-    #view-editor.is-fullscreen #zpl-output-inline.fs-only {
-      display: inline-block !important;
-    }
-
-    /* When the ZPL output is expanded in fullscreen, the full body is
-       visible — the truncated inline preview becomes redundant noise. */
-    #view-editor.is-fullscreen:not(.zpl-collapsed) #zpl-output-inline.fs-only {
-      display: none !important;
+    /* When the ZPL output is expanded the full body is visible — the
+       truncated inline preview becomes redundant noise. */
+    #view-editor:not(.zpl-collapsed) #zpl-output-inline {
+      display: none;
     }
 
     /* Floating-pill aesthetic shared by the chrome clusters */
-    #view-editor.is-fullscreen #elements-card,
-    #view-editor.is-fullscreen #settings-card,
-    #view-editor.is-fullscreen #properties-card,
-    #view-editor.is-fullscreen #zpl-card {
+    #view-editor #elements-card,
+    #view-editor #settings-card,
+    #view-editor #properties-card,
+    #view-editor #zpl-card {
       position: fixed;
       z-index: 35;
       background: rgba(255, 255, 255, 0.97);
@@ -469,40 +399,8 @@
       transition: opacity 0.2s ease-in-out, transform 0.2s ease-in-out;
     }
 
-    /* Hide the original sidebar block and collapse the inner grid */
-    #view-editor.is-fullscreen main {
-      display: block;
-      padding: 0;
-      max-width: none;
-    }
-
-    #view-editor.is-fullscreen main>.grid {
-      display: block;
-    }
-
-    #view-editor.is-fullscreen main>.grid>div {
-      display: block;
-    }
-
-    #view-editor.is-fullscreen main>.grid>div>.grid {
-      display: block;
-    }
-
-    #view-editor.is-fullscreen main>.grid>div>.grid>.space-y-6 {
-      display: block;
-    }
-
-    #view-editor.is-fullscreen aside {
-      position: static;
-      space-y-4: 0;
-    }
-
-    #view-editor.is-fullscreen aside>*+* {
-      margin-top: 0;
-    }
-
     /* Preview card fills the editor area below the header */
-    #view-editor.is-fullscreen #preview-card {
+    #view-editor #preview-card {
       position: fixed;
       left: 0;
       right: 0;
@@ -514,7 +412,7 @@
       min-height: 0;
     }
 
-    #view-editor.is-fullscreen #preview-card>.border-b {
+    #view-editor #preview-card>.border-b {
       position: absolute;
       top: 12px;
       left: 0;
@@ -526,17 +424,12 @@
       grid-template-columns: 1fr auto 1fr;
     }
 
-    #view-editor.is-fullscreen #preview-card>.border-b>* {
+    #view-editor #preview-card>.border-b>* {
       pointer-events: auto;
     }
 
-    /* Drop the "Live Preview" h2 title in fullscreen */
-    #view-editor.is-fullscreen #preview-card>.border-b>h2 {
-      visibility: hidden;
-    }
-
     /* Float the center pill on a white card */
-    #view-editor.is-fullscreen #preview-card>.border-b>div:nth-child(2) {
+    #view-editor #preview-mode-switch {
       background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(8px);
       border: 1px solid #e2e8f0;
@@ -549,7 +442,7 @@
        1fr/auto/1fr so the right column would naturally span the full 1fr —
        override by making this cell size to its content and push it to the
        right edge via justify-self. */
-    #view-editor.is-fullscreen #preview-card>.border-b>div:nth-child(3) {
+    #view-editor #header-controls {
       background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(8px);
       border: 1px solid #e2e8f0;
@@ -563,65 +456,14 @@
       justify-self: end;
     }
 
-    /* In fullscreen the mode switcher floats at top:12px, so push the rendering
+    /* The mode switcher floats at top:12px, so push the rendering
        island down to clear it. */
-    #view-editor.is-fullscreen #preview-rendering-island {
+    #view-editor #preview-rendering-island {
       top: 88px;
     }
 
-    /* Floating Fullscreen toggle inside the canvas (normal view). Hidden in fullscreen. */
-    #fullscreen-toggle-btn.fullscreen-btn-floating {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      z-index: 25;
-      width: 36px;
-      height: 36px;
-      padding: 0;
-      gap: 0;
-      justify-content: center;
-      background: rgba(255, 255, 255, 0.95);
-      backdrop-filter: blur(6px);
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      color: #475569;
-      box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.12);
-      letter-spacing: normal;
-      font-weight: normal;
-      text-transform: none;
-    }
-
-    #fullscreen-toggle-btn.fullscreen-btn-floating:hover {
-      background: #ffffff;
-      color: #2563eb;
-    }
-
-    /* Hide the floating button in fullscreen; hide zoom-controls until JS teleports it. */
-    #view-editor.is-fullscreen #fullscreen-toggle-btn.fullscreen-btn-floating,
-    #view-editor.is-fullscreen #zoom-controls:not(.fs-zoom-detached) {
-      display: none;
-    }
-
-    /* Exit button — lives permanently in #header-controls, shown only in fullscreen. */
-    #fullscreen-exit-btn {
-      display: none;
-    }
-
-    #view-editor.is-fullscreen #fullscreen-exit-btn {
-      display: flex;
-    }
-
-    #fullscreen-toggle-btn.fullscreen-btn-floating .btn-label {
-      display: none;
-    }
-
-    #fullscreen-toggle-btn.fullscreen-btn-floating .material-icons-round {
-      font-size: 18px;
-    }
-
-    /* History count chip — surfaced only in fullscreen via the rules below */
     .history-count-chip {
-      display: none;
+      display: inline-block;
       min-width: 22px;
       padding: 1px 7px;
       border-radius: 9999px;
@@ -634,46 +476,36 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Fullscreen: collapse Undo/Redo labels; show the history count chip. */
-    #view-editor.is-fullscreen #undo-btn .btn-label,
-    #view-editor.is-fullscreen #redo-btn .btn-label {
-      display: none;
-    }
-
-    #view-editor.is-fullscreen #history-count-chip {
-      display: inline-block;
-    }
-
     /* Undo/Redo pair: drop the blue chrome; sit flush inside the pill,
        with a slate divider between them. */
-    #view-editor.is-fullscreen #undo-redo-group {
+    #view-editor #undo-redo-group {
       background: transparent;
       border: 0;
       border-radius: 0;
       gap: 0;
     }
 
-    #view-editor.is-fullscreen #undo-redo-group>.w-px {
+    #view-editor #undo-redo-group>.w-px {
       background: #e2e8f0;
       margin: 0 2px;
     }
 
-    #view-editor.is-fullscreen #undo-btn,
-    #view-editor.is-fullscreen #redo-btn {
+    #view-editor #undo-btn,
+    #view-editor #redo-btn {
       padding: 6px 8px;
       color: #334155;
       background: transparent;
       border-radius: 6px;
     }
 
-    #view-editor.is-fullscreen #undo-btn:not(:disabled):hover,
-    #view-editor.is-fullscreen #redo-btn:not(:disabled):hover {
+    #view-editor #undo-btn:not(:disabled):hover,
+    #view-editor #redo-btn:not(:disabled):hover {
       background: #f1f5f9;
       color: #0f172a;
     }
 
     /* History: keep label, append count chip, separated from Undo/Redo by a divider */
-    #view-editor.is-fullscreen #history-toggle-btn {
+    #view-editor #history-toggle-btn {
       padding: 6px 10px 6px 12px;
       margin-left: 4px;
       color: #334155;
@@ -682,90 +514,22 @@
       border-left: 1px solid #e2e8f0;
     }
 
-    #view-editor.is-fullscreen #history-toggle-btn:hover {
+    #view-editor #history-toggle-btn:hover {
       color: #0f172a;
       background: #f8fafc;
     }
 
-    #view-editor.is-fullscreen #history-toggle-btn:hover .history-count-chip {
+    #view-editor #history-toggle-btn:hover .history-count-chip {
       background: #e2e8f0;
       color: #0f172a;
     }
 
-    /* Exit button: icon-only round button at the right of the pill, separated */
-    #view-editor.is-fullscreen #fullscreen-exit-btn {
-      align-items: center;
-      width: 32px;
-      height: 32px;
-      padding: 0;
-      justify-content: center;
-      color: #64748b;
-      background: transparent;
-      border-radius: 9999px;
-      margin-left: 4px;
-      cursor: pointer;
-      transition: color 0.15s, background 0.15s;
-    }
-
-    #view-editor.is-fullscreen #fullscreen-exit-btn:hover {
-      color: #0f172a;
-      background: #f1f5f9;
-    }
-
-    #view-editor.is-fullscreen #fullscreen-exit-btn .material-icons-round {
-      font-size: 18px;
-    }
-
-    /* Inner preview container fills */
-    #view-editor.is-fullscreen #preview-container {
-      min-height: 0;
-      height: 100%;
-    }
-
-    /* Elements panel — left edge, top.
-       Width matches normal-view sidebar (lg:col-span-2 of 12 cols with gap-6
-       inside main's max-w-1920 px-6): 2*col + 1*gap = (V-312)/6 + 24.
-       Floored at 220px so small viewports don't crush the two-column
-       add-element button grid. */
-    #view-editor.is-fullscreen #elements-card {
-      left: 16px;
-      top: calc(var(--hdr, 64px) + 16px);
-      width: max(220px, calc((min(100vw, 1920px) - 312px) / 6 + 24px));
-      max-height: calc(100vh - var(--hdr, 64px) - 32px);
-      overflow-y: auto;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.5rem;
-    }
-
-    /* Label Setup panel — left edge, stacked below Elements.
-       Width matches normal-view sidebar (same formula as Elements). */
-    #view-editor.is-fullscreen #settings-card {
-      left: 16px;
-      top: auto;
-      bottom: calc(76px + var(--embed-bar-h));
-      width: max(240px, calc((min(100vw, 1920px) - 312px) / 6 + 24px));
-      max-height: 50vh;
-      overflow-y: auto;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.5rem;
-    }
-
-    /* When collapsed (default in fullscreen), only the header shows */
-    #view-editor.is-fullscreen #settings-card.fs-collapsed>details {
-      display: none;
-    }
-
-    /* Elements panel collapse */
-    #view-editor.is-fullscreen #elements-card.fs-collapsed>div:not(.fs-panel-header) {
-      display: none;
-    }
-
     /* Properties panel — right edge.
-       Top offset clears the floating top-right cluster (Undo/Redo/History/Exit
+       Top offset clears the floating top-right cluster (Undo/Redo/History
        pill sits ~50px tall starting at hdr+12). Bottom offset clears the
        Shortcuts button (bottom: 24, ~40 tall) and the zoom controls
        (bottom: 80, ~36 tall). */
-    #view-editor.is-fullscreen #properties-card {
+    #view-editor #properties-card {
       right: 16px;
       top: calc(var(--hdr, 64px) + 80px);
       width: 320px;
@@ -777,11 +541,11 @@
     /* When the warnings chip is visible (bottom: 130, ~40 tall → top at ~170
        from viewport bottom), shrink the Properties panel further so its
        bottom edge clears the chip's top. */
-    #view-editor.is-fullscreen:has(#warnings-panel:not(.hidden)) #properties-card {
+    #view-editor:has(#warnings-panel:not(.hidden)) #properties-card {
       max-height: calc(100vh - var(--hdr, 64px) - 280px);
     }
 
-    #view-editor.is-fullscreen #properties-card.fs-collapsed>#properties-panel {
+    #view-editor #properties-card.fs-collapsed>#properties-panel {
       display: none;
     }
 
@@ -789,7 +553,7 @@
        comfortable reading width so the truncated ZPL preview doesn't
        stretch across the canvas; floored so the header buttons don't
        wrap on small viewports. */
-    #view-editor.is-fullscreen #zpl-card {
+    #view-editor #zpl-card {
       left: 50%;
       right: auto;
       transform: translateX(-50%);
@@ -802,18 +566,18 @@
     }
 
     /* Collapsed (default): hide the body */
-    #view-editor.is-fullscreen.zpl-collapsed #zpl-output-body {
+    #view-editor.zpl-collapsed #zpl-output-body {
       display: none;
     }
 
     /* Expanded: show body capped to 40vh */
-    #view-editor.is-fullscreen:not(.zpl-collapsed) #zpl-card #zpl-output-highlight {
+    #view-editor:not(.zpl-collapsed) #zpl-card #zpl-output-highlight {
       height: 40vh;
     }
 
-    /* Warnings panel becomes a chip when in fullscreen.
+    /* Warnings panel is a chip.
        Sits above the zoom controls (bottom: 80, ~36 tall) with a 14px gap. */
-    #view-editor.is-fullscreen #warnings-panel {
+    #view-editor #warnings-panel {
       position: fixed;
       right: 16px;
       bottom: calc(130px + var(--embed-bar-h));
@@ -826,34 +590,27 @@
       border-radius: 9999px;
     }
 
-    #view-editor.is-fullscreen #warnings-panel.fs-chip-expanded {
+    #view-editor #warnings-panel.fs-chip-expanded {
       border-radius: 0.5rem;
     }
 
-    #view-editor.is-fullscreen #warnings-panel #warnings-list {
+    #view-editor #warnings-panel #warnings-list {
       display: none;
     }
 
-    #view-editor.is-fullscreen #warnings-panel.fs-chip-expanded #warnings-list {
+    #view-editor #warnings-panel.fs-chip-expanded #warnings-list {
       display: block;
     }
 
-    #view-editor.is-fullscreen #warnings-panel>.border-b {
+    #view-editor #warnings-panel>.border-b {
       cursor: pointer;
       border: 0;
       background: transparent;
       padding: 6px 12px;
     }
 
-    /* Fullscreen panel header (for Elements + Settings) */
-    .fs-panel-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
     .fs-chevron-btn {
-      display: none;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
       width: 24px;
@@ -868,42 +625,14 @@
       color: #0f172a;
     }
 
-    #view-editor.is-fullscreen .fs-chevron-btn {
-      display: inline-flex;
-    }
-
-    #view-editor.is-fullscreen #settings-card .fs-panel-header {
-      padding: 10px 16px;
-      border-bottom: 1px solid #f1f5f9;
-      background: #f8fafc;
-    }
-
-    #view-editor.is-fullscreen #settings-card.fs-collapsed .fs-panel-header {
-      border-bottom: 0;
-    }
-
-    /* In fullscreen, hide the original Reference link (clutter on the strip) */
-    /* (Keeping it visible per user's "keep all buttons" instruction.) */
-
-    /* Smooth canvas size transition (the preview-card already transitions).
-       Lift zoom controls above the Shortcuts floating button (which is fixed
-       at bottom-6 right-6, ~40px tall) so they don't overlap in fullscreen.
-       z-index sits above the floating panels (35) and warnings chip (36) so
-       the zoom presets dropdown opens on top of them. */
-    /* In fullscreen, zoom-controls is teleported to <body> by FullscreenController
-       so it lives in the root stacking context above all floating panels. */
-    #zoom-controls.fs-zoom-detached {
+    /* Sits above the Shortcuts button (bottom-6 right-6, ~40px tall). The
+       z-index clears the floating panels (35) and warnings chip (36) so the
+       zoom presets dropdown opens on top of them. */
+    #zoom-controls {
       position: fixed;
       bottom: calc(80px + var(--embed-bar-h));
       right: 16px;
       z-index: 45;
-    }
-
-    /* Fullscreen state persists while browsing the gallery, but the detached
-       zoom island belongs to the editor canvas — hide it when #view-editor
-       isn't the active view. */
-    body:has(#view-editor[hidden]) #zoom-controls.fs-zoom-detached {
-      display: none;
     }
 
     /* Keyboard key chip used in the Shortcuts modal */
@@ -966,32 +695,32 @@
       }
     }
 
-    /* ZPL card is anchored at the bottom of the screen in fullscreen, so its
+    /* ZPL card is anchored at the bottom of the screen, so its
        dropdowns must open upward and must not be clipped by overflow:hidden.
        With overflow:visible the child corners need their own rounding to
        match the parent's pill shape. */
-    #view-editor.is-fullscreen #zpl-card {
+    #view-editor #zpl-card {
       overflow: visible;
     }
 
-    #view-editor.is-fullscreen #zpl-card>div:first-child {
+    #view-editor #zpl-card>div:first-child {
       border-top-left-radius: 0.5rem;
       border-top-right-radius: 0.5rem;
     }
 
-    #view-editor.is-fullscreen.zpl-collapsed #zpl-card>div:first-child {
+    #view-editor.zpl-collapsed #zpl-card>div:first-child {
       border-bottom-left-radius: 0.5rem;
       border-bottom-right-radius: 0.5rem;
       border-bottom: 0;
     }
 
-    #view-editor.is-fullscreen:not(.zpl-collapsed) #zpl-card #zpl-output-body {
+    #view-editor:not(.zpl-collapsed) #zpl-card #zpl-output-body {
       border-bottom-left-radius: 0.5rem;
       border-bottom-right-radius: 0.5rem;
       overflow: hidden;
     }
 
-    #view-editor.is-fullscreen #zpl-more-menu {
+    #view-editor #zpl-more-menu {
       top: auto;
       bottom: calc(100% + 0.5rem);
       margin-top: 0;
@@ -1003,10 +732,10 @@
     }
 
     /* ============================================================
-       Fullscreen left panel — icon rail + tabbed content
+       Left panel — icon rail + tabbed content
        The rail switches which subsection of #elements-card /
        #settings-card is shown via data-fs-active-tab on #view-editor.
-       The two cards sit at the same fullscreen coordinates and
+       The two cards sit at the same coordinates and
        only one is visible at a time.
        ============================================================ */
 
@@ -1014,9 +743,10 @@
        Visually fused with the adjacent content card: rounded only on the
        left edge, no right border (the content card supplies it), and a
        z-index above the card so its shadow doesn't draw a seam between
-       them. fs-only class hides it in normal view. */
+       them. */
     #fs-icon-rail {
       position: fixed;
+      display: flex;
       left: 16px;
       top: calc(var(--hdr, 64px) + 16px);
       bottom: calc(16px + var(--embed-bar-h));
@@ -1080,18 +810,16 @@
       font-size: 22px;
     }
 
-    /* Override the earlier #elements-card / #settings-card positioning so
-       they share the same anchor next to the icon rail. The card butts up
+    /* Both cards share one anchor next to the icon rail. The card butts up
        against the rail (left = 16px viewport edge + 40px rail = 56px) with
        no gap, and its left edge is squared off + un-bordered so the rail
        and card render as a single fused panel. */
-    #view-editor.is-fullscreen #elements-card,
-    #view-editor.is-fullscreen #settings-card {
+    #view-editor #elements-card,
+    #view-editor #settings-card {
       left: 56px;
       top: calc(var(--hdr, 64px) + 16px);
       bottom: calc(16px + var(--embed-bar-h));
       width: max(220px, calc((min(100vw, 1920px) - 312px) / 6 + 24px));
-      max-height: none;
       overflow-y: auto;
       border: 1px solid #e2e8f0;
       border-left: 0;
@@ -1100,32 +828,11 @@
 
     /* The settings tabs hold two-column form rows, so this panel needs more
        room than the shared floor above gives it on narrower viewports. */
-    #view-editor.is-fullscreen #settings-card {
+    #view-editor #settings-card {
       min-width: 240px;
     }
 
-    /* In fullscreen, the chevron-collapse header is no longer needed:
-       the icon rail navigates between sections. Hide it and any fs-only
-       header inside the cards. */
-    #view-editor.is-fullscreen #elements-card>.fs-panel-header,
-    #view-editor.is-fullscreen #settings-card>.fs-panel-header {
-      display: none !important;
-    }
-
-    /* Hide every <details> summary in fullscreen — the icon rail takes
-       over navigation, and we force the active body open via CSS. */
-    #view-editor.is-fullscreen #settings-card details>summary {
-      display: none;
-    }
-
-    /* Force the body inside the active <details> visible regardless of the
-       open attribute. The selector targets the direct child <div> after
-       the (hidden) summary. */
-    #view-editor.is-fullscreen #settings-card details>div {
-      display: block;
-    }
-
-    /* Section title shown at the top of the active tab in fullscreen.
+    /* Section title shown at the top of the active tab.
        Flex row so the collapse chevron sits at the right edge. */
     .fs-section-title {
       display: none;
@@ -1142,49 +849,49 @@
     }
 
     /* ---- Tab switching: which card and which subsection is visible ----
-       Driven by data-fs-active-tab on #view-editor (set by FullscreenController).
+       Driven by data-fs-active-tab on #view-editor (set by WorkspaceController).
        The "add" and "layers" tabs live inside #elements-card;
        "preview-data", "label-setup", "print-config", "offsets", "font",
        "graphics" live inside #settings-card. Every tab name must be listed in all three rule
        blocks below (content, section title, and the hide-the-other-card rule) —
        a name missing from them renders as an empty panel. */
 
-    /* Default: when fullscreen is on, hide every [data-fs-tab] block inside
+    /* Default: hide every [data-fs-tab] block inside
        the two content cards; individual rules below re-show the matching one.
        Scoped to #elements-card / #settings-card so the icon-rail buttons
        (which also carry data-fs-tab) are not affected. */
-    #view-editor.is-fullscreen :is(#elements-card, #settings-card) [data-fs-tab] {
+    #view-editor :is(#elements-card, #settings-card) [data-fs-tab] {
       display: none;
     }
 
     /* Show the active tab's content + title. */
-    #view-editor.is-fullscreen[data-fs-active-tab="add"] :is(#elements-card, #settings-card) [data-fs-tab="add"],
-    #view-editor.is-fullscreen[data-fs-active-tab="layers"] :is(#elements-card, #settings-card) [data-fs-tab="layers"],
-    #view-editor.is-fullscreen[data-fs-active-tab="preview-data"] :is(#elements-card, #settings-card) [data-fs-tab="preview-data"],
-    #view-editor.is-fullscreen[data-fs-active-tab="label-setup"] :is(#elements-card, #settings-card) [data-fs-tab="label-setup"],
-    #view-editor.is-fullscreen[data-fs-active-tab="print-config"] :is(#elements-card, #settings-card) [data-fs-tab="print-config"],
-    #view-editor.is-fullscreen[data-fs-active-tab="offsets"] :is(#elements-card, #settings-card) [data-fs-tab="offsets"],
-    #view-editor.is-fullscreen[data-fs-active-tab="font"] :is(#elements-card, #settings-card) [data-fs-tab="font"],
-    #view-editor.is-fullscreen[data-fs-active-tab="graphics"] :is(#elements-card, #settings-card) [data-fs-tab="graphics"] {
+    #view-editor[data-fs-active-tab="add"] :is(#elements-card, #settings-card) [data-fs-tab="add"],
+    #view-editor[data-fs-active-tab="layers"] :is(#elements-card, #settings-card) [data-fs-tab="layers"],
+    #view-editor[data-fs-active-tab="preview-data"] :is(#elements-card, #settings-card) [data-fs-tab="preview-data"],
+    #view-editor[data-fs-active-tab="label-setup"] :is(#elements-card, #settings-card) [data-fs-tab="label-setup"],
+    #view-editor[data-fs-active-tab="print-config"] :is(#elements-card, #settings-card) [data-fs-tab="print-config"],
+    #view-editor[data-fs-active-tab="offsets"] :is(#elements-card, #settings-card) [data-fs-tab="offsets"],
+    #view-editor[data-fs-active-tab="font"] :is(#elements-card, #settings-card) [data-fs-tab="font"],
+    #view-editor[data-fs-active-tab="graphics"] :is(#elements-card, #settings-card) [data-fs-tab="graphics"] {
       display: block;
     }
 
     /* The add-element grid needs grid display, not block, when active. */
-    #view-editor.is-fullscreen[data-fs-active-tab="add"] #elements-card>[data-fs-tab="add"].grid {
+    #view-editor[data-fs-active-tab="add"] #elements-card>[data-fs-tab="add"].grid {
       display: grid;
     }
 
     /* Section title: same visibility rules, but display: flex when active.
        The card prefix is needed to outrank the generic show-rule above,
        which would otherwise force display: block. */
-    #view-editor.is-fullscreen[data-fs-active-tab="add"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="add"],
-    #view-editor.is-fullscreen[data-fs-active-tab="layers"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="layers"],
-    #view-editor.is-fullscreen[data-fs-active-tab="preview-data"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="preview-data"],
-    #view-editor.is-fullscreen[data-fs-active-tab="label-setup"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="label-setup"],
-    #view-editor.is-fullscreen[data-fs-active-tab="print-config"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="print-config"],
-    #view-editor.is-fullscreen[data-fs-active-tab="offsets"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="offsets"],
-    #view-editor.is-fullscreen[data-fs-active-tab="font"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="font"],
-    #view-editor.is-fullscreen[data-fs-active-tab="graphics"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="graphics"] {
+    #view-editor[data-fs-active-tab="add"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="add"],
+    #view-editor[data-fs-active-tab="layers"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="layers"],
+    #view-editor[data-fs-active-tab="preview-data"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="preview-data"],
+    #view-editor[data-fs-active-tab="label-setup"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="label-setup"],
+    #view-editor[data-fs-active-tab="print-config"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="print-config"],
+    #view-editor[data-fs-active-tab="offsets"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="offsets"],
+    #view-editor[data-fs-active-tab="font"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="font"],
+    #view-editor[data-fs-active-tab="graphics"] :is(#elements-card, #settings-card) .fs-section-title[data-fs-tab="graphics"] {
       display: flex;
     }
 
@@ -1192,48 +899,46 @@
        add + layers live in #elements-card → hide #settings-card on those tabs.
        preview-data/label-setup/print-config/offsets/font/graphics live in
        #settings-card → hide #elements-card. */
-    #view-editor.is-fullscreen[data-fs-active-tab="add"] #settings-card,
-    #view-editor.is-fullscreen[data-fs-active-tab="layers"] #settings-card,
-    #view-editor.is-fullscreen[data-fs-active-tab="preview-data"] #elements-card,
-    #view-editor.is-fullscreen[data-fs-active-tab="label-setup"] #elements-card,
-    #view-editor.is-fullscreen[data-fs-active-tab="print-config"] #elements-card,
-    #view-editor.is-fullscreen[data-fs-active-tab="offsets"] #elements-card,
-    #view-editor.is-fullscreen[data-fs-active-tab="font"] #elements-card,
-    #view-editor.is-fullscreen[data-fs-active-tab="graphics"] #elements-card {
+    #view-editor[data-fs-active-tab="add"] #settings-card,
+    #view-editor[data-fs-active-tab="layers"] #settings-card,
+    #view-editor[data-fs-active-tab="preview-data"] #elements-card,
+    #view-editor[data-fs-active-tab="label-setup"] #elements-card,
+    #view-editor[data-fs-active-tab="print-config"] #elements-card,
+    #view-editor[data-fs-active-tab="offsets"] #elements-card,
+    #view-editor[data-fs-active-tab="font"] #elements-card,
+    #view-editor[data-fs-active-tab="graphics"] #elements-card {
       display: none !important;
     }
 
-    /* In the fullscreen Layers tab, let #elements-list fill the card's full
-       height instead of staying capped at its normal max-height. Make the
-       card a flex column, grow the layers wrapper, and let the list scroll. */
-    #view-editor.is-fullscreen[data-fs-active-tab="layers"] #elements-card {
+    /* In the Layers tab, let #elements-list fill the card's full height: make
+       the card a flex column, grow the layers wrapper, and let the list scroll. */
+    #view-editor[data-fs-active-tab="layers"] #elements-card {
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
 
-    #view-editor.is-fullscreen[data-fs-active-tab="layers"] #elements-card>div[data-fs-tab="layers"] {
+    #view-editor[data-fs-active-tab="layers"] #elements-card>div[data-fs-tab="layers"] {
       flex: 1 1 auto;
       min-height: 0;
       display: flex;
       flex-direction: column;
     }
 
-    #view-editor.is-fullscreen[data-fs-active-tab="layers"] #elements-list {
+    #view-editor[data-fs-active-tab="layers"] #elements-list {
       flex: 1 1 auto;
       min-height: 0;
-      max-height: none;
     }
 
     /* Rail collapse: clicking the active rail icon hides the content card,
        leaving only the icon rail. The rail regains its right border and
        rounded corners since it's no longer fused to a card. */
-    #view-editor.is-fullscreen.fs-rail-collapsed #elements-card,
-    #view-editor.is-fullscreen.fs-rail-collapsed #settings-card {
+    #view-editor.fs-rail-collapsed #elements-card,
+    #view-editor.fs-rail-collapsed #settings-card {
       display: none !important;
     }
 
-    #view-editor.is-fullscreen.fs-rail-collapsed #fs-icon-rail {
+    #view-editor.fs-rail-collapsed #fs-icon-rail {
       border-right: 1px solid #e2e8f0;
       border-radius: 0.5rem;
       /* No card to fuse with: release the bottom anchor so the rail
@@ -1286,18 +991,6 @@
       grid-template-columns: 1fr auto;
     }
 
-    /* Keep the last of the scrolling content clear of the fixed bar. Not in
-       fullscreen: there the layout is all fixed panels that already stop at
-       the bar, so the padding would be pure overflow — a scrollbar on a view
-       that has nothing to scroll. */
-    html.embed body {
-      padding-bottom: var(--embed-bar-h);
-    }
-
-    html.embed body:has(#view-editor.is-fullscreen) {
-      padding-bottom: 0;
-    }
-
     /* Toasts and the Shortcuts pill stack above the bar, not behind it
        (both are positioned with Tailwind's bottom-6 = 1.5rem). */
     html.embed #toast-host,
@@ -1305,19 +998,20 @@
       bottom: calc(1.5rem + var(--embed-bar-h));
     }
 
-    /* The Live Preview header is a 1fr/auto/1fr grid filled by auto-placement.
-       A hidden Mode Switcher generates no grid box, so the right-hand controls
-       would slide up into the centre column — pin them to the last one. */
-    #preview-card>.border-b>#header-controls {
+    /* The canvas toolbar is a 1fr/auto/1fr grid. Pin both clusters so neither
+       shifts column when the host hides the other. */
+    #preview-mode-switch {
+      grid-column: 2;
+    }
+
+    #header-controls {
       grid-column: 3;
     }
 
     /* Panels the host hid (?embed=1&hidePanels=zplOutput,warnings,header).
        Presentation only — the panels keep updating, so preview refresh and
        the header Template menu's Copy ZPL / Share stay live. !important
-       because the fullscreen rules for #zpl-card are more specific.
-       `fullscreenToggle` takes both the enter and the exit button, so the
-       layout the host launched with is the one the user stays in, and
+       because the layout rules for #zpl-card are more specific.
        `previewMode` takes the Edit/Overlay/Preview switch, pinning the editor
        to the mode it boots into — Edit. `docLinks` takes every link out to
        Zebra's ZPL command reference, wherever in the UI it sits. */
@@ -1325,11 +1019,67 @@
     html.embed.hide-panel-warnings #warnings-panel,
     html.embed.hide-panel-header header,
     html.embed.hide-panel-actions #embed-actions,
-    html.embed.hide-panel-fullscreenToggle #fullscreen-toggle-btn,
-    html.embed.hide-panel-fullscreenToggle #fullscreen-exit-btn,
     html.embed.hide-panel-previewMode #preview-mode-switch,
     html.embed.hide-panel-docLinks a[href*="docs.zebra.com"] {
       display: none !important;
+    }
+
+    /* Phones: the panels can't sit side by side. The canvas starts right of the
+       rail, the toolbar stacks, and Properties becomes a short bottom sheet.
+       WorkspaceController matches this breakpoint to keep the rail closed. */
+    @media (max-width: 767px) {
+      #view-editor #preview-card {
+        left: 64px;
+      }
+
+      #view-editor #preview-card>.border-b {
+        grid-template-columns: 1fr;
+        padding: 0;
+      }
+
+      #preview-mode-switch,
+      #header-controls {
+        grid-column: 1;
+      }
+
+      #view-editor #preview-mode-switch {
+        justify-self: end;
+        margin-right: 12px;
+      }
+
+      #zoom-controls {
+        top: calc(var(--hdr, 64px) + 118px);
+        bottom: auto;
+        z-index: 36;
+      }
+
+      #view-editor #elements-card,
+      #view-editor #settings-card {
+        z-index: 38;
+      }
+
+      #view-editor #properties-card,
+      #view-editor:has(#warnings-panel:not(.hidden)) #properties-card {
+        left: 64px;
+        width: auto;
+        top: auto;
+        bottom: calc(84px + var(--embed-bar-h));
+        max-height: 25vh;
+      }
+
+      #view-editor #zpl-card {
+        width: calc(100vw - 32px);
+      }
+
+      #view-editor #warnings-panel {
+        top: calc(var(--hdr, 64px) + 166px);
+        bottom: auto;
+      }
+
+      #view-editor #zpl-card a,
+      #shortcuts-btn {
+        display: none;
+      }
     }
   </style>
   <link rel="stylesheet" href="src/gallery.css">
@@ -1498,13 +1248,14 @@
       </div>
     </header>
 
-    <div id="view-editor">
-      <script>if (document.documentElement.classList.contains('fs-restore')) { var ve = document.getElementById('view-editor'); ve.classList.add('is-fullscreen', 'zpl-collapsed'); var hdr = document.querySelector('header'); if (hdr) ve.style.setProperty('--hdr', hdr.offsetHeight + 'px'); }</script>
-      <!-- Fullscreen icon rail (visible only in fullscreen). Switches which
+    <div id="view-editor" class="zpl-collapsed" data-fs-active-tab="add">
+      <!-- Pre-paint, so the panels never jump; WorkspaceController re-measures. -->
+      <script>document.getElementById('view-editor').style.setProperty('--hdr', document.querySelector('header').offsetHeight + 'px');</script>
+      <!-- Icon rail. Switches which
            section of #elements-card / #settings-card is shown via the
            data-fs-active-tab attribute on #view-editor. -->
-      <nav id="fs-icon-rail" class="fs-only" aria-label="Panel sections">
-        <button type="button" class="fs-icon-btn" data-fs-tab="add" data-tooltip="Add element" aria-label="Add element">
+      <nav id="fs-icon-rail" aria-label="Panel sections">
+        <button type="button" class="fs-icon-btn active" data-fs-tab="add" data-tooltip="Add element" aria-label="Add element">
           <span class="material-icons-outlined">add_box</span>
         </button>
         <button type="button" class="fs-icon-btn" data-fs-tab="layers" data-tooltip="Layers (Advanced)"
@@ -1536,1085 +1287,981 @@
           <span class="material-icons-outlined">data_object</span>
         </button>
       </nav>
-      <main class="flex-grow max-w-[1920px] mx-auto w-full p-6">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-          <!-- Sidebar: Settings & Elements -->
-          <aside class="lg:col-span-2 lg:col-start-1 space-y-4 h-fit sticky top-6">
+      <main>
+        <aside>
 
-            <!-- Add Elements -->
-            <div id="elements-card" class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-              <div class="bg-slate-50 border-b border-slate-100 px-4 py-3 fs-panel-header">
-                <h2 class="font-semibold text-slate-700 text-sm">Elements</h2>
-                <button type="button" class="fs-chevron-btn" data-fs-chevron="elements" data-tooltip="Collapse"
-                  aria-label="Collapse Elements">
-                  <span class="material-icons-round text-base">expand_less</span>
-                </button>
+          <!-- Add Elements -->
+          <div id="elements-card" class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <!-- Section title for the active tab -->
+            <h2 class="fs-section-title" data-fs-tab="add">Add element
+              <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                aria-label="Collapse panel">
+                <span class="material-icons-round text-base">chevron_left</span>
+              </button>
+            </h2>
+            <div class="p-3 grid grid-cols-2 gap-2" data-fs-tab="add">
+              <button id="add-textblock-btn" data-tooltip="Add Text Block element"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">article</span>
+                <span class="font-medium">Text Block</span>
+              </button>
+              <button id="add-fieldblock-btn" data-tooltip="Add Field Block element"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">text_fields</span>
+                <span class="font-medium">Field Block</span>
+              </button>
+              <button id="add-text-btn" data-tooltip="Add Text element"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">title</span>
+                <span class="font-medium">Text</span>
+              </button>
+              <button id="add-barcode-btn" data-tooltip="Add 1D Barcode (Code 128, Code 39, EAN-13, UPC-A)"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">view_week</span>
+                <span class="font-medium">1D Barcode</span>
+              </button>
+              <button id="add-qrcode-btn" data-tooltip="Add 2D Barcode (QR Code, Data Matrix, PDF417, Aztec)"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">qr_code_2</span>
+                <span class="font-medium">2D Barcode</span>
+              </button>
+              <button id="add-box-btn" data-tooltip="Add Box / Rectangle element"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">check_box_outline_blank</span>
+                <span class="font-medium">Box</span>
+              </button>
+              <button id="add-line-btn" data-tooltip="Add Line element"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">horizontal_rule</span>
+                <span class="font-medium">Line</span>
+              </button>
+              <button id="add-circle-btn" data-tooltip="Add Circle element"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">radio_button_unchecked</span>
+                <span class="font-medium">Circle</span>
+              </button>
+              <button id="add-diagonalline-btn" data-tooltip="Add Diagonal Line element (^GD)"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  class="text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">
+                  <line x1="5" y1="19" x2="19" y2="5" />
+                </svg>
+                <span class="font-medium">Diagonal</span>
+              </button>
+              <button id="add-graphicsymbol-btn" data-tooltip="Add Graphic Symbol (®, ©, ™, UL, CSA — ^GS)"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  class="text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">
+                  <circle cx="12" cy="12" r="9" />
+                  <text x="12" y="16" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor" stroke="none">R</text>
+                </svg>
+                <span class="font-medium">Symbol</span>
+              </button>
+              <button id="add-graphic-btn" data-tooltip="Add Graphic Field (image, ^GF)"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span
+                  class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors group-hover:hidden">image</span>
+                <span
+                  class="material-icons-round hidden group-hover:block text-blue-500 mb-1 transition-colors">file_upload</span>
+                <span class="font-medium">Image</span>
+              </button>
+              <input id="add-graphic-file-input" type="file" accept="image/*" class="hidden" />
+              <button id="add-raw-btn" data-tooltip="Add Raw ZPL passthrough (RFID, printer config — kept verbatim)"
+                class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
+                <span class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">code</span>
+                <span class="font-medium">Raw ZPL</span>
+              </button>
+            </div>
+
+            <!-- Elements List -->
+            <h2 class="fs-section-title" data-fs-tab="layers">Layers (Advanced)
+              <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                aria-label="Collapse panel">
+                <span class="material-icons-round text-base">chevron_left</span>
+              </button>
+            </h2>
+            <div class="border-t border-slate-100" data-fs-tab="layers">
+              <div id="elements-list" class="p-3 space-y-1.5 overflow-y-auto bg-slate-50/50">
+                <p class="text-center text-slate-400 py-4 italic text-xs">No elements added</p>
               </div>
-              <!-- Fullscreen-only section title for the active tab -->
-              <h2 class="fs-section-title" data-fs-tab="add">Add element
-                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
-                  aria-label="Collapse panel">
-                  <span class="material-icons-round text-base">chevron_left</span>
-                </button>
-              </h2>
-              <div class="p-3 grid grid-cols-2 gap-2" data-fs-tab="add">
-                <button id="add-textblock-btn" data-tooltip="Add Text Block element"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">article</span>
-                  <span class="font-medium">Text Block</span>
-                </button>
-                <button id="add-fieldblock-btn" data-tooltip="Add Field Block element"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">text_fields</span>
-                  <span class="font-medium">Field Block</span>
-                </button>
-                <button id="add-text-btn" data-tooltip="Add Text element"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">title</span>
-                  <span class="font-medium">Text</span>
-                </button>
-                <button id="add-barcode-btn" data-tooltip="Add 1D Barcode (Code 128, Code 39, EAN-13, UPC-A)"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">view_week</span>
-                  <span class="font-medium">1D Barcode</span>
-                </button>
-                <button id="add-qrcode-btn" data-tooltip="Add 2D Barcode (QR Code, Data Matrix, PDF417, Aztec)"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">qr_code_2</span>
-                  <span class="font-medium">2D Barcode</span>
-                </button>
-                <button id="add-box-btn" data-tooltip="Add Box / Rectangle element"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">check_box_outline_blank</span>
-                  <span class="font-medium">Box</span>
-                </button>
-                <button id="add-line-btn" data-tooltip="Add Line element"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">horizontal_rule</span>
-                  <span class="font-medium">Line</span>
-                </button>
-                <button id="add-circle-btn" data-tooltip="Add Circle element"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">radio_button_unchecked</span>
-                  <span class="font-medium">Circle</span>
-                </button>
-                <button id="add-diagonalline-btn" data-tooltip="Add Diagonal Line element (^GD)"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                    class="text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">
-                    <line x1="5" y1="19" x2="19" y2="5" />
-                  </svg>
-                  <span class="font-medium">Diagonal</span>
-                </button>
-                <button id="add-graphicsymbol-btn" data-tooltip="Add Graphic Symbol (®, ©, ™, UL, CSA — ^GS)"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                    class="text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">
-                    <circle cx="12" cy="12" r="9" />
-                    <text x="12" y="16" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor" stroke="none">R</text>
-                  </svg>
-                  <span class="font-medium">Symbol</span>
-                </button>
-                <button id="add-graphic-btn" data-tooltip="Add Graphic Field (image, ^GF)"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span
-                    class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors group-hover:hidden">image</span>
-                  <span
-                    class="material-icons-round hidden group-hover:block text-blue-500 mb-1 transition-colors">file_upload</span>
-                  <span class="font-medium">Image</span>
-                </button>
-                <input id="add-graphic-file-input" type="file" accept="image/*" class="hidden" />
-                <button id="add-raw-btn" data-tooltip="Add Raw ZPL passthrough (RFID, printer config — kept verbatim)"
-                  class="group flex flex-col items-center justify-center p-3 border border-slate-200 rounded-md bg-white hover:border-blue-500 hover:text-blue-600 transition-all text-xs shadow-sm hover:shadow active:scale-95">
-                  <span class="material-icons-round text-slate-400 group-hover:text-blue-500 mb-1 transition-colors">code</span>
-                  <span class="font-medium">Raw ZPL</span>
-                </button>
-              </div>
+            </div>
+          </div>
 
-              <!-- Elements List -->
-              <h2 class="fs-section-title" data-fs-tab="layers">Layers (Advanced)
-                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
-                  aria-label="Collapse panel">
-                  <span class="material-icons-round text-base">chevron_left</span>
-                </button>
-              </h2>
-              <div class="border-t border-slate-100" data-fs-tab="layers">
-                <div id="elements-list" class="p-3 space-y-1.5 max-h-[300px] overflow-y-auto bg-slate-50/50">
-                  <p class="text-center text-slate-400 py-4 italic text-xs">No elements added</p>
+          <!-- Settings -->
+          <div id="settings-card" class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+            <h2 class="fs-section-title" data-fs-tab="label-setup">Label Setup
+              <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                aria-label="Collapse panel">
+                <span class="material-icons-round text-base">chevron_left</span>
+              </button>
+            </h2>
+            <!-- Label Settings -->
+            <div data-fs-tab="label-setup">
+              <div class="p-4 text-slate-500 text-xs space-y-3">
+                <div class="flex gap-1 p-1 bg-slate-200/60 rounded-lg w-fit" role="group" aria-label="Label dimension units">
+                  <button type="button" id="label-unit-mm" aria-pressed="true"
+                    class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-700 shadow-sm transition focus:outline-none">mm</button>
+                  <button type="button" id="label-unit-in" aria-pressed="false"
+                    class="px-3 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition focus:outline-none">in</button>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label id="label-width-label" class="block font-medium text-slate-700 mb-1">Width (mm)</label>
+                    <input type="number" id="label-width" value="100" min="10" max="381" step="0.1"
+                      class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
+                  </div>
+                  <div>
+                    <label id="label-height-label" class="block font-medium text-slate-700 mb-1">Height (mm)</label>
+                    <input type="number" id="label-height" value="50" min="10" max="381" step="0.1"
+                      class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block font-medium text-slate-700 mb-1">DPI - Print Density</label>
+                  <select id="label-dpmm"
+                    class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white bg-white">
+                    <option value="6">6 dpmm (152 dpi)</option>
+                    <option value="8" selected>8 dpmm (203 dpi)</option>
+                    <option value="12">12 dpmm (300 dpi)</option>
+                    <option value="24">24 dpmm (600 dpi)</option>
+                  </select>
+                </div>
+                <div class="pt-3 border-t border-slate-100">
+                  <label class="block font-medium text-slate-700 mb-1 flex justify-between">
+                    <span class="cursor-help" data-tooltip-wide
+                      data-tooltip="Optional. Leave all buttons unselected to omit ^MN from the generated ZPL.">Label Media Tracking (Optional)</span>
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-mn.html"
+                      target="_blank" class="text-blue-500 hover:underline">^MN</a>
+                  </label>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button type="button" data-media-tracking="Y" data-tooltip-wide
+                      data-tooltip="^MNY — Die-cut labels separated by gaps. The printer senses each gap to find label boundaries." aria-pressed="false"
+                      class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
+                      <svg width="64" height="32" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1" y="9" width="62" height="14" rx="2" fill="#d7dfec" />
+                        <rect x="4" y="11" width="16" height="10" rx="1.5" fill="#ffffff" stroke="#8da0b9"
+                          stroke-width="1" />
+                        <rect x="24" y="11" width="16" height="10" rx="1.5" fill="#ffffff" stroke="#8da0b9"
+                          stroke-width="1" />
+                        <rect x="44" y="11" width="16" height="10" rx="1.5" fill="#ffffff" stroke="#8da0b9"
+                          stroke-width="1" />
+                      </svg>
+                      <span class="text-xs font-medium">Web / Gap</span>
+                    </button>
+                    <button type="button" data-media-tracking="N" data-tooltip-wide
+                      data-tooltip="^MNN — Receipt-style roll with no gaps or marks. Label length comes from the template (^LL), not the media." aria-pressed="false"
+                      class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
+                      <svg width="64" height="32" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1.5" y="9.5" width="61" height="13" rx="2" fill="#ffffff" stroke="#8da0b9"
+                          stroke-width="1" />
+                        <line x1="7" y1="13.5" x2="38" y2="13.5" stroke="#cbd5e1" stroke-width="1.6" />
+                        <line x1="7" y1="16.5" x2="30" y2="16.5" stroke="#cbd5e1" stroke-width="1.6" />
+                        <line x1="7" y1="19.5" x2="35" y2="19.5" stroke="#cbd5e1" stroke-width="1.6" />
+                        <line x1="52" y1="10.5" x2="52" y2="21.5" stroke="#b6c2d4" stroke-width="1"
+                          stroke-dasharray="2 2" />
+                      </svg>
+                      <span class="text-xs font-medium">Continuous</span>
+                    </button>
+                    <button type="button" data-media-tracking="M" data-tooltip-wide
+                      data-tooltip="^MNM — Labels with a black mark printed on the back. The printer senses each mark to set length." aria-pressed="false"
+                      class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
+                      <svg width="64" height="32" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1.5" y="9.5" width="61" height="13" rx="2" fill="#ffffff" stroke="#8da0b9"
+                          stroke-width="1" />
+                        <rect x="13" y="10" width="4.5" height="12" fill="#1e293b" />
+                        <rect x="33" y="10" width="4.5" height="12" fill="#1e293b" />
+                        <rect x="53" y="10" width="4.5" height="12" fill="#1e293b" />
+                      </svg>
+                      <span class="text-xs font-medium">Black Mark</span>
+                    </button>
+                    <button type="button" data-media-tracking="A" data-tooltip-wide
+                      data-tooltip="^MNA — The printer calibrates on feed and detects the media type automatically." aria-pressed="false"
+                      class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
+                      <svg width="64" height="32" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1.5" y="9.5" width="61" height="13" rx="2" fill="none" stroke="#8da0b9"
+                          stroke-width="1" stroke-dasharray="3 2.5" />
+                        <circle cx="30" cy="15" r="4.2" fill="#ffffff" stroke="#475569" stroke-width="1.4" />
+                        <line x1="33.2" y1="18.2" x2="37" y2="22" stroke="#475569" stroke-width="1.6" />
+                      </svg>
+                      <span class="text-xs font-medium">Auto-detect</span>
+                    </button>
+                  </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100">
+                  <label class="block font-medium text-slate-700 mb-1 flex justify-between">
+                    Label Type
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-mt.html"
+                      target="_blank" class="text-blue-500 hover:underline">^MT</a>
+                  </label>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button type="button" data-media-type="T" data-tooltip-wide
+                      data-tooltip="^MTT — A heated printhead transfers ink from a ribbon onto the label. Durable prints that resist heat, light, and abrasion." aria-pressed="false"
+                      class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
+                      <svg width="72" height="38" viewBox="0 0 64 34" xmlns="http://www.w3.org/2000/svg"
+                        aria-hidden="true">
+                        <rect x="22" y="2" width="20" height="6" rx="1.5" fill="#334155" />
+                        <rect x="28" y="8" width="8" height="2.5" fill="#334155" />
+                        <rect x="9" y="13.5" width="46" height="4" fill="#64748b" />
+                        <circle cx="8" cy="15.5" r="4.2" fill="#475569" />
+                        <circle cx="8" cy="15.5" r="1.3" fill="#cbd5e1" />
+                        <circle cx="56" cy="15.5" r="4.2" fill="#475569" />
+                        <circle cx="56" cy="15.5" r="1.3" fill="#cbd5e1" />
+                        <rect x="2" y="23" width="60" height="9" rx="1.5" fill="#ffffff" stroke="#8da0b9"
+                          stroke-width="1" />
+                        <line x1="7" y1="26" x2="22" y2="26" stroke="#1e293b" stroke-width="1.8"
+                          stroke-linecap="round" />
+                        <line x1="7" y1="29" x2="17" y2="29" stroke="#1e293b" stroke-width="1.8"
+                          stroke-linecap="round" />
+                      </svg>
+                      <span class="text-center leading-tight">
+                        <span class="block text-xs font-medium">Thermal Transfer</span>
+                        <span class="block text-[11px] opacity-60">Ribbon required</span>
+                      </span>
+                    </button>
+                    <button type="button" data-media-type="D" data-tooltip-wide
+                      data-tooltip="^MTD — The printhead heats chemically coated media that darkens on contact. No ribbon needed, but prints fade over time." aria-pressed="true"
+                      class="flex flex-col items-center gap-2 rounded-lg p-3 border-2 border-blue-500 bg-blue-50 text-blue-600 transition-colors">
+                      <svg width="72" height="38" viewBox="0 0 64 34" xmlns="http://www.w3.org/2000/svg"
+                        aria-hidden="true">
+                        <rect x="22" y="7" width="20" height="6" rx="1.5" fill="#334155" />
+                        <rect x="28" y="13" width="8" height="2.5" fill="#334155" />
+                        <line x1="24" y1="16.5" x2="22" y2="19" stroke="#94a3b8" stroke-width="1.1"
+                          stroke-linecap="round" />
+                        <line x1="40" y1="16.5" x2="42" y2="19" stroke="#94a3b8" stroke-width="1.1"
+                          stroke-linecap="round" />
+                        <rect x="2" y="19" width="60" height="9.5" rx="1.5" fill="#ffffff" stroke="#8da0b9"
+                          stroke-width="1" />
+                        <line x1="7" y1="22.5" x2="22" y2="22.5" stroke="#1e293b" stroke-width="1.8"
+                          stroke-linecap="round" />
+                        <line x1="7" y1="25.5" x2="17" y2="25.5" stroke="#1e293b" stroke-width="1.8"
+                          stroke-linecap="round" />
+                      </svg>
+                      <span class="text-center leading-tight">
+                        <span class="block text-xs font-medium">Direct Thermal</span>
+                        <span class="block text-[11px] opacity-60">No ribbon</span>
+                      </span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <!-- Configuration Accordion -->
-            <div id="settings-card" class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-              <!-- Settings card header (only visible in fullscreen) -->
-              <div class="fs-panel-header fs-only">
-                <h2 class="font-semibold text-slate-700 text-sm">Settings</h2>
-                <button type="button" class="fs-chevron-btn" data-fs-chevron="settings" data-tooltip="Collapse"
-                  aria-label="Collapse Settings">
-                  <span class="material-icons-round text-base">expand_more</span>
-                </button>
-              </div>
-              <h2 class="fs-section-title" data-fs-tab="label-setup">Label Setup
-                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
-                  aria-label="Collapse panel">
-                  <span class="material-icons-round text-base">chevron_left</span>
-                </button>
-              </h2>
-              <!-- Label Settings -->
-              <details class="group border-b border-slate-100" data-fs-tab="label-setup" open>
-                <summary
-                  class="flex justify-between items-center font-medium cursor-pointer list-none px-4 py-2.5 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors text-sm">
-                  <span>Label Setup</span>
-                  <span class="transition group-open:rotate-180">
-                    <svg fill="none" height="16" shape-rendering="geometricPrecision" stroke="currentColor"
-                      stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="16">
-                      <path d="M6 9l6 6 6-6"></path>
-                    </svg>
-                  </span>
-                </summary>
-                <div class="p-4 text-slate-500 text-xs space-y-3">
-                  <div class="flex gap-1 p-1 bg-slate-200/60 rounded-lg w-fit" role="group" aria-label="Label dimension units">
-                    <button type="button" id="label-unit-mm" aria-pressed="true"
-                      class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-700 shadow-sm transition focus:outline-none">mm</button>
-                    <button type="button" id="label-unit-in" aria-pressed="false"
-                      class="px-3 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition focus:outline-none">in</button>
-                  </div>
-                  <div class="grid grid-cols-2 gap-3">
-                    <div>
-                      <label id="label-width-label" class="block font-medium text-slate-700 mb-1">Width (mm)</label>
-                      <input type="number" id="label-width" value="100" min="10" max="381" step="0.1"
-                        class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
-                    </div>
-                    <div>
-                      <label id="label-height-label" class="block font-medium text-slate-700 mb-1">Height (mm)</label>
-                      <input type="number" id="label-height" value="50" min="10" max="381" step="0.1"
-                        class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block font-medium text-slate-700 mb-1">DPI - Print Density</label>
-                    <select id="label-dpmm"
-                      class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white bg-white">
-                      <option value="6">6 dpmm (152 dpi)</option>
-                      <option value="8" selected>8 dpmm (203 dpi)</option>
-                      <option value="12">12 dpmm (300 dpi)</option>
-                      <option value="24">24 dpmm (600 dpi)</option>
-                    </select>
-                  </div>
-                  <div class="pt-3 border-t border-slate-100">
-                    <label class="block font-medium text-slate-700 mb-1 flex justify-between">
-                      <span class="cursor-help" data-tooltip-wide
-                        data-tooltip="Optional. Leave all buttons unselected to omit ^MN from the generated ZPL.">Label Media Tracking (Optional)</span>
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-mn.html"
-                        target="_blank" class="text-blue-500 hover:underline">^MN</a>
-                    </label>
-                    <div class="grid grid-cols-2 gap-3">
-                      <button type="button" data-media-tracking="Y" data-tooltip-wide
-                        data-tooltip="^MNY — Die-cut labels separated by gaps. The printer senses each gap to find label boundaries." aria-pressed="false"
-                        class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
-                        <svg width="64" height="32" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
-                          <rect x="1" y="9" width="62" height="14" rx="2" fill="#d7dfec" />
-                          <rect x="4" y="11" width="16" height="10" rx="1.5" fill="#ffffff" stroke="#8da0b9"
-                            stroke-width="1" />
-                          <rect x="24" y="11" width="16" height="10" rx="1.5" fill="#ffffff" stroke="#8da0b9"
-                            stroke-width="1" />
-                          <rect x="44" y="11" width="16" height="10" rx="1.5" fill="#ffffff" stroke="#8da0b9"
-                            stroke-width="1" />
-                        </svg>
-                        <span class="text-xs font-medium">Web / Gap</span>
-                      </button>
-                      <button type="button" data-media-tracking="N" data-tooltip-wide
-                        data-tooltip="^MNN — Receipt-style roll with no gaps or marks. Label length comes from the template (^LL), not the media." aria-pressed="false"
-                        class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
-                        <svg width="64" height="32" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
-                          <rect x="1.5" y="9.5" width="61" height="13" rx="2" fill="#ffffff" stroke="#8da0b9"
-                            stroke-width="1" />
-                          <line x1="7" y1="13.5" x2="38" y2="13.5" stroke="#cbd5e1" stroke-width="1.6" />
-                          <line x1="7" y1="16.5" x2="30" y2="16.5" stroke="#cbd5e1" stroke-width="1.6" />
-                          <line x1="7" y1="19.5" x2="35" y2="19.5" stroke="#cbd5e1" stroke-width="1.6" />
-                          <line x1="52" y1="10.5" x2="52" y2="21.5" stroke="#b6c2d4" stroke-width="1"
-                            stroke-dasharray="2 2" />
-                        </svg>
-                        <span class="text-xs font-medium">Continuous</span>
-                      </button>
-                      <button type="button" data-media-tracking="M" data-tooltip-wide
-                        data-tooltip="^MNM — Labels with a black mark printed on the back. The printer senses each mark to set length." aria-pressed="false"
-                        class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
-                        <svg width="64" height="32" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
-                          <rect x="1.5" y="9.5" width="61" height="13" rx="2" fill="#ffffff" stroke="#8da0b9"
-                            stroke-width="1" />
-                          <rect x="13" y="10" width="4.5" height="12" fill="#1e293b" />
-                          <rect x="33" y="10" width="4.5" height="12" fill="#1e293b" />
-                          <rect x="53" y="10" width="4.5" height="12" fill="#1e293b" />
-                        </svg>
-                        <span class="text-xs font-medium">Black Mark</span>
-                      </button>
-                      <button type="button" data-media-tracking="A" data-tooltip-wide
-                        data-tooltip="^MNA — The printer calibrates on feed and detects the media type automatically." aria-pressed="false"
-                        class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
-                        <svg width="64" height="32" viewBox="0 0 64 32" xmlns="http://www.w3.org/2000/svg">
-                          <rect x="1.5" y="9.5" width="61" height="13" rx="2" fill="none" stroke="#8da0b9"
-                            stroke-width="1" stroke-dasharray="3 2.5" />
-                          <circle cx="30" cy="15" r="4.2" fill="#ffffff" stroke="#475569" stroke-width="1.4" />
-                          <line x1="33.2" y1="18.2" x2="37" y2="22" stroke="#475569" stroke-width="1.6" />
-                        </svg>
-                        <span class="text-xs font-medium">Auto-detect</span>
-                      </button>
-                    </div>
-                  </div>
-                  <div class="pt-3 border-t border-slate-100">
-                    <label class="block font-medium text-slate-700 mb-1 flex justify-between">
-                      Label Type
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-mt.html"
-                        target="_blank" class="text-blue-500 hover:underline">^MT</a>
-                    </label>
-                    <div class="grid grid-cols-2 gap-3">
-                      <button type="button" data-media-type="T" data-tooltip-wide
-                        data-tooltip="^MTT — A heated printhead transfers ink from a ribbon onto the label. Durable prints that resist heat, light, and abrasion." aria-pressed="false"
-                        class="flex flex-col items-center gap-2 rounded-lg p-3 border border-slate-200 bg-white text-slate-700 hover:border-slate-300 transition-colors">
-                        <svg width="72" height="38" viewBox="0 0 64 34" xmlns="http://www.w3.org/2000/svg"
-                          aria-hidden="true">
-                          <rect x="22" y="2" width="20" height="6" rx="1.5" fill="#334155" />
-                          <rect x="28" y="8" width="8" height="2.5" fill="#334155" />
-                          <rect x="9" y="13.5" width="46" height="4" fill="#64748b" />
-                          <circle cx="8" cy="15.5" r="4.2" fill="#475569" />
-                          <circle cx="8" cy="15.5" r="1.3" fill="#cbd5e1" />
-                          <circle cx="56" cy="15.5" r="4.2" fill="#475569" />
-                          <circle cx="56" cy="15.5" r="1.3" fill="#cbd5e1" />
-                          <rect x="2" y="23" width="60" height="9" rx="1.5" fill="#ffffff" stroke="#8da0b9"
-                            stroke-width="1" />
-                          <line x1="7" y1="26" x2="22" y2="26" stroke="#1e293b" stroke-width="1.8"
-                            stroke-linecap="round" />
-                          <line x1="7" y1="29" x2="17" y2="29" stroke="#1e293b" stroke-width="1.8"
-                            stroke-linecap="round" />
-                        </svg>
-                        <span class="text-center leading-tight">
-                          <span class="block text-xs font-medium">Thermal Transfer</span>
-                          <span class="block text-[11px] opacity-60">Ribbon required</span>
-                        </span>
-                      </button>
-                      <button type="button" data-media-type="D" data-tooltip-wide
-                        data-tooltip="^MTD — The printhead heats chemically coated media that darkens on contact. No ribbon needed, but prints fade over time." aria-pressed="true"
-                        class="flex flex-col items-center gap-2 rounded-lg p-3 border-2 border-blue-500 bg-blue-50 text-blue-600 transition-colors">
-                        <svg width="72" height="38" viewBox="0 0 64 34" xmlns="http://www.w3.org/2000/svg"
-                          aria-hidden="true">
-                          <rect x="22" y="7" width="20" height="6" rx="1.5" fill="#334155" />
-                          <rect x="28" y="13" width="8" height="2.5" fill="#334155" />
-                          <line x1="24" y1="16.5" x2="22" y2="19" stroke="#94a3b8" stroke-width="1.1"
-                            stroke-linecap="round" />
-                          <line x1="40" y1="16.5" x2="42" y2="19" stroke="#94a3b8" stroke-width="1.1"
-                            stroke-linecap="round" />
-                          <rect x="2" y="19" width="60" height="9.5" rx="1.5" fill="#ffffff" stroke="#8da0b9"
-                            stroke-width="1" />
-                          <line x1="7" y1="22.5" x2="22" y2="22.5" stroke="#1e293b" stroke-width="1.8"
-                            stroke-linecap="round" />
-                          <line x1="7" y1="25.5" x2="17" y2="25.5" stroke="#1e293b" stroke-width="1.8"
-                            stroke-linecap="round" />
-                        </svg>
-                        <span class="text-center leading-tight">
-                          <span class="block text-xs font-medium">Direct Thermal</span>
-                          <span class="block text-[11px] opacity-60">No ribbon</span>
-                        </span>
-                      </button>
-                    </div>
+            <h2 class="fs-section-title" data-fs-tab="print-config">Printer Configuration (Advanced)
+              <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                aria-label="Collapse panel">
+                <span class="material-icons-round text-base">chevron_left</span>
+              </button>
+            </h2>
+            <!-- Printer Configuration -->
+            <div data-fs-tab="print-config">
+              <div class="p-4 text-slate-500 text-xs space-y-3">
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-medium text-slate-700">
+                    Orientation
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-po.html"
+                      target="_blank" class="text-blue-500 hover:underline">^PO</a>
+                  </label>
+                  <div class="flex gap-1 bg-slate-100 rounded p-1 border border-slate-200">
+                    <button type="button" data-orientation="N" aria-label="Normal orientation" aria-pressed="true"
+                      class="px-3 py-1 text-xs rounded bg-white text-blue-600 shadow transition-colors">
+                      Normal
+                    </button>
+                    <button type="button" data-orientation="I" aria-label="Inverted orientation" aria-pressed="false"
+                      class="px-3 py-1 text-xs rounded text-slate-500 hover:bg-slate-200 transition-colors">
+                      Inverted
+                    </button>
                   </div>
                 </div>
-              </details>
 
-              <h2 class="fs-section-title" data-fs-tab="print-config">Printer Configuration (Advanced)
-                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
-                  aria-label="Collapse panel">
-                  <span class="material-icons-round text-base">chevron_left</span>
-                </button>
-              </h2>
-              <!-- Printer Configuration -->
-              <details class="group border-b border-slate-100" data-fs-tab="print-config">
-                <summary
-                  class="flex justify-between items-center font-medium cursor-pointer list-none px-4 py-2.5 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors text-sm">
-                  <span>Printer Configuration (Advanced)</span>
-                  <span class="transition group-open:rotate-180">
-                    <svg fill="none" height="16" shape-rendering="geometricPrecision" stroke="currentColor"
-                      stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="16">
-                      <path d="M6 9l6 6 6-6"></path>
-                    </svg>
-                  </span>
-                </summary>
-                <div class="p-4 text-slate-500 text-xs space-y-3">
-                  <div class="flex items-center justify-between">
-                    <label class="text-xs font-medium text-slate-700">
-                      Orientation
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-po.html"
-                        target="_blank" class="text-blue-500 hover:underline">^PO</a>
-                    </label>
-                    <div class="flex gap-1 bg-slate-100 rounded p-1 border border-slate-200">
-                      <button type="button" data-orientation="N" aria-label="Normal orientation" aria-pressed="true"
-                        class="px-3 py-1 text-xs rounded bg-white text-blue-600 shadow transition-colors">
-                        Normal
-                      </button>
-                      <button type="button" data-orientation="I" aria-label="Inverted orientation" aria-pressed="false"
-                        class="px-3 py-1 text-xs rounded text-slate-500 hover:bg-slate-200 transition-colors">
-                        Inverted
-                      </button>
-                    </div>
+                <div class="flex items-center justify-between">
+                  <label class="text-xs font-medium text-slate-700">
+                    Mirror
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-pm-printing-mirror.html"
+                      target="_blank" class="text-blue-500 hover:underline">^PM</a>
+                  </label>
+                  <div class="flex gap-1 bg-slate-100 rounded p-1 border border-slate-200">
+                    <button type="button" data-mirror="N" aria-label="Normal (no mirror)" aria-pressed="true"
+                      class="px-3 py-1 text-xs rounded bg-white text-blue-600 shadow transition-colors">
+                      Normal
+                    </button>
+                    <button type="button" data-mirror="Y" aria-label="Mirrored" aria-pressed="false"
+                      class="px-3 py-1 text-xs rounded text-slate-500 hover:bg-slate-200 transition-colors">
+                      Mirrored
+                    </button>
                   </div>
+                </div>
 
-                  <div class="flex items-center justify-between">
-                    <label class="text-xs font-medium text-slate-700">
-                      Mirror
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-pm-printing-mirror.html"
-                        target="_blank" class="text-blue-500 hover:underline">^PM</a>
-                    </label>
-                    <div class="flex gap-1 bg-slate-100 rounded p-1 border border-slate-200">
-                      <button type="button" data-mirror="N" aria-label="Normal (no mirror)" aria-pressed="true"
-                        class="px-3 py-1 text-xs rounded bg-white text-blue-600 shadow transition-colors">
-                        Normal
-                      </button>
-                      <button type="button" data-mirror="Y" aria-label="Mirrored" aria-pressed="false"
-                        class="px-3 py-1 text-xs rounded text-slate-500 hover:bg-slate-200 transition-colors">
-                        Mirrored
-                      </button>
+                <div>
+                  <label class="block font-medium text-slate-700 mb-1 flex justify-between">
+                    Intensity
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-sd.html"
+                      target="_blank" class="text-blue-500 hover:underline">~SD</a>
+                  </label>
+                  <input type="number" id="media-darkness" value="15" min="0" max="30"
+                    class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
+                </div>
+
+
+                <div class="pt-2 border-t border-slate-100">
+                  <label class="block font-medium text-slate-700 mb-2 flex justify-between">
+                    Print Speed (ips)
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-pr-print-rate.html"
+                      target="_blank" class="text-blue-500 hover:underline">^PR</a>
+                  </label>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">Print</span>
+                      <input type="number" id="print-speed" value="4" min="2" max="14"
+                        class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
                     </div>
-                  </div>
-
-                  <div>
-                    <label class="block font-medium text-slate-700 mb-1 flex justify-between">
-                      Intensity
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-sd.html"
-                        target="_blank" class="text-blue-500 hover:underline">~SD</a>
-                    </label>
-                    <input type="number" id="media-darkness" value="15" min="0" max="30"
-                      class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
-                  </div>
-
-
-                  <div class="pt-2 border-t border-slate-100">
-                    <label class="block font-medium text-slate-700 mb-2 flex justify-between">
-                      Print Speed (ips)
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-pr-print-rate.html"
-                        target="_blank" class="text-blue-500 hover:underline">^PR</a>
-                    </label>
-                    <div class="grid grid-cols-3 gap-2">
-                      <div>
-                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">Print</span>
-                        <input type="number" id="print-speed" value="4" min="2" max="14"
-                          class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
-                      </div>
-                      <div>
-                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">Slew</span>
-                        <input type="number" id="slew-speed" value="4" min="2" max="14"
-                          class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
-                      </div>
-                      <div>
-                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">Back</span>
-                        <input type="number" id="backfeed-speed" value="4" min="2" max="14"
-                          class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
-                      </div>
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">Slew</span>
+                      <input type="number" id="slew-speed" value="4" min="2" max="14"
+                        class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
                     </div>
-                  </div>
-
-                  <div class="pt-2 border-t border-slate-100">
-                    <label class="block font-medium text-slate-700 mb-2 flex justify-between">
-                      Print Quantity
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-pq.html"
-                        target="_blank" class="text-blue-500 hover:underline">^PQ</a>
-                    </label>
-                    <div class="grid grid-cols-3 gap-2">
-                      <div>
-                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">Qty</span>
-                        <input type="number" id="print-quantity" value="1" min="1" max="99999999"
-                          class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
-                      </div>
-                      <div>
-                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">Pause</span>
-                        <input type="number" id="pause-count" value="0" min="0" max="99999999"
-                          class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
-                      </div>
-                      <div>
-                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">Replicates</span>
-                        <input type="number" id="replicates" value="0" min="0" max="99999999"
-                          class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
-                      </div>
-                    </div>
-                    <div class="mt-2">
-                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">Qty Placeholder</span>
-                      <input type="text" id="print-quantity-placeholder" value="" placeholder="e.g. qty"
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">Back</span>
+                      <input type="number" id="backfeed-speed" value="4" min="2" max="14"
                         class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
                     </div>
                   </div>
                 </div>
-              </details>
 
-              <h2 class="fs-section-title" data-fs-tab="preview-data">Preview Data
-                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
-                  aria-label="Collapse panel">
-                  <span class="material-icons-round text-base">chevron_left</span>
-                </button>
-              </h2>
-              <!-- Preview Data: sample values for the placeholders found in element Content -->
-              <details class="group border-b border-slate-100" data-fs-tab="preview-data">
-                <summary
-                  class="flex justify-between items-center font-medium cursor-pointer list-none px-4 py-2.5 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors text-sm">
-                  <span>Preview Data</span>
-                  <span class="transition group-open:rotate-180">
-                    <svg fill="none" height="16" shape-rendering="geometricPrecision" stroke="currentColor"
-                      stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="16">
-                      <path d="M6 9l6 6 6-6"></path>
-                    </svg>
-                  </span>
-                </summary>
-                <div id="preview-data-panel" class="p-4 text-slate-500 text-xs space-y-3"></div>
-              </details>
-
-              <h2 class="fs-section-title" data-fs-tab="offsets">Offset (Advanced)
-                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
-                  aria-label="Collapse panel">
-                  <span class="material-icons-round text-base">chevron_left</span>
-                </button>
-              </h2>
-              <!-- Position & Offsets -->
-              <details class="group border-b border-slate-100" data-fs-tab="offsets">
-                <summary
-                  class="flex justify-between items-center font-medium cursor-pointer list-none px-4 py-2.5 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors text-sm">
-                  <span>Offset (Advanced)</span>
-                  <span class="transition group-open:rotate-180">
-                    <svg fill="none" height="16" shape-rendering="geometricPrecision" stroke="currentColor"
-                      stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="16">
-                      <path d="M6 9l6 6 6-6"></path>
-                    </svg>
-                  </span>
-                </summary>
-                <div class="p-4 text-slate-500 text-xs space-y-3">
-                  <div class="grid grid-cols-2 gap-3">
-                    <div>
-                      <label class="block font-medium text-slate-700 mb-1 flex justify-between">
-                        Home X <a
-                          href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-lh.html"
-                          target="_blank" class="text-blue-500 hover:underline">^LH</a>
-                      </label>
-                      <input type="number" id="home-x" value="0" min="0"
-                        class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
-                    </div>
-                    <div>
-                      <label class="block font-medium text-slate-700 mb-1">Home Y</label>
-                      <input type="number" id="home-y" value="0" min="0"
-                        class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
-                    </div>
-                  </div>
-                  <div>
-                    <label class="block font-medium text-slate-700 mb-1 flex justify-between">
-                      Label Vertical Shift <a
-                        href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-lt.html"
-                        target="_blank" class="text-blue-500 hover:underline">^LT</a>
-                    </label>
-                    <input type="number" id="label-top" value="0"
-                      class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
-                  </div>
-                  <div>
-                    <label for="label-shift" class="block font-medium text-slate-700 mb-1 flex justify-between">
-                      Label Horizontal Shift <a
-                        href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-ls.html"
-                        target="_blank" class="text-blue-500 hover:underline">^LS</a>
-                    </label>
-                    <input type="number" id="label-shift" value="0" min="-9999" max="9999" step="1"
-                      aria-describedby="label-shift-help"
-                      class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
-                  </div>
-                </div>
-              </details>
-
-              <h2 class="fs-section-title" data-fs-tab="font">Font Settings
-                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
-                  aria-label="Collapse panel">
-                  <span class="material-icons-round text-base">chevron_left</span>
-                </button>
-              </h2>
-              <!-- Font Settings -->
-              <details class="group" data-fs-tab="font">
-                <summary
-                  class="flex justify-between items-center font-medium cursor-pointer list-none px-4 py-2.5 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors text-sm">
-                  <span>Font Settings</span>
-                  <span class="transition group-open:rotate-180">
-                    <svg fill="none" height="16" shape-rendering="geometricPrecision" stroke="currentColor"
-                      stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="16">
-                      <path d="M6 9l6 6 6-6"></path>
-                    </svg>
-                  </span>
-                </summary>
-                <div class="p-4 text-slate-500 text-xs space-y-3">
-                  <div>
-                    <label class="block font-medium text-slate-700 mb-1 flex justify-between">
-                      Default Font <a
-                        href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-cf.html"
-                        target="_blank" class="text-blue-500 hover:underline">^CF</a>
-                    </label>
-                    <!-- The canonical value lives on this select (kept out of view);
-                         #font-picker renders the specimen-row popover that drives it. -->
-                    <select id="font-id" class="sr-only" tabindex="-1" aria-hidden="true">
-                      <option value="0">0 - Scalable</option>
-                      <option value="A" selected>A - 9×5</option>
-                      <option value="B">B - 11×7</option>
-                      <option value="C">C - 18×10</option>
-                      <option value="D">D - 18×10</option>
-                      <option value="E">E - 28×15</option>
-                      <option value="F">F - 26×13</option>
-                      <option value="G">G - 60×40</option>
-                      <option value="H">H - 21×13</option>
-                      <option value="P">P - 20×18</option>
-                      <option value="Q">Q - 28×24</option>
-                      <option value="R">R - 35×31</option>
-                      <option value="S">S - 40×35</option>
-                      <option value="T">T - 48×42</option>
-                      <option value="U">U - 59×53</option>
-                      <option value="V">V - 80×71</option>
-                    </select>
-                    <div id="font-picker"></div>
-                    <p class="text-[10px] text-slate-400 mt-1">Applies to every text field that has no font override.</p>
-                  </div>
-                  <div id="default-font-size-controls" class="grid grid-cols-2 gap-2"></div>
-                  <!-- Custom Fonts Sub-section -->
-                  <div class="pt-2 border-t border-slate-100">
-                    <label class="block font-medium text-slate-700 mb-2 flex justify-between">
-                      Custom Fonts
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-cw.html"
-                        target="_blank" class="text-blue-500 hover:underline">^CW</a>
-                    </label>
-                    <div id="custom-fonts-list" class="space-y-2 mb-4">
-                      <!-- Custom fonts will be rendered here -->
-                    </div>
-                    <div class="mb-2">
-                      <input type="file" id="custom-font-upload" accept=".ttf,font/ttf,font/truetype" class="hidden" />
-                      <button id="upload-custom-font-btn" type="button"
-                        class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md border border-dashed border-blue-300 text-blue-600 hover:bg-blue-50 transition-colors">
-                        <span class="material-icons-round text-sm">upload</span>
-                        <span>Upload TTF</span>
-                      </button>
-                      <p class="text-[9px] text-slate-400 mt-1">Embedded in the template for canvas and API previews. Maximum 10 MB (over 2 MB: canvas preview only); verify the font license.</p>
-                    </div>
-                    <p class="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Or add a printer-resident font</p>
-                    <div class="grid grid-cols-[1fr_2fr_auto] gap-2 items-end">
-                      <div>
-                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">ID</span>
-                        <input type="text" id="new-font-id" maxlength="1" placeholder="M"
-                          class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white uppercase" />
-                      </div>
-                      <div>
-                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">Font File</span>
-                        <input type="text" id="new-font-file" placeholder="E:font_name.TTF"
-                          class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
-                      </div>
-                      <button id="add-custom-font-btn"
-                        class="flex items-center justify-center px-1.5 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 transition-colors"
-                        title="Add Custom Font">
-                        <span class="material-icons-round text-sm">add</span>
-                      </button>
-                    </div>
-                    <p id="custom-font-error" class="text-red-500 text-[10px] mt-1 hidden"></p>
-                  </div>
-                </div>
-              </details>
-
-              <h2 class="fs-section-title" data-fs-tab="graphics">Graphics
-                <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
-                  aria-label="Collapse panel">
-                  <span class="material-icons-round text-base">chevron_left</span>
-                </button>
-              </h2>
-              <!-- Graphics: the label's graphic storage (~DG), recalled by ^XG / ^IM -->
-              <details class="group border-t border-slate-100" data-fs-tab="graphics">
-                <summary
-                  class="flex justify-between items-center font-medium cursor-pointer list-none px-4 py-2.5 bg-slate-50 text-slate-700 hover:bg-slate-100 transition-colors text-sm">
-                  <span>Graphics</span>
-                  <span class="transition group-open:rotate-180">
-                    <svg fill="none" height="16" shape-rendering="geometricPrecision" stroke="currentColor"
-                      stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" viewBox="0 0 24 24" width="16">
-                      <path d="M6 9l6 6 6-6"></path>
-                    </svg>
-                  </span>
-                </summary>
-                <div class="graphics-panel-content p-4 text-slate-500 text-xs space-y-3">
+                <div class="pt-2 border-t border-slate-100">
                   <label class="block font-medium text-slate-700 mb-2 flex justify-between">
-                    Stored Graphics
-                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-xg.html"
-                      target="_blank" class="text-blue-500 hover:underline">^XG</a>
+                    Print Quantity
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-pq.html"
+                      target="_blank" class="text-blue-500 hover:underline">^PQ</a>
                   </label>
-                  <div id="stored-graphics-list" class="space-y-2 mb-4">
-                    <!-- Stored graphics will be rendered here -->
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">Qty</span>
+                      <input type="number" id="print-quantity" value="1" min="1" max="99999999"
+                        class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">Pause</span>
+                      <input type="number" id="pause-count" value="0" min="0" max="99999999"
+                        class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">Replicates</span>
+                      <input type="number" id="replicates" value="0" min="0" max="99999999"
+                        class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
+                    </div>
+                  </div>
+                  <div class="mt-2">
+                    <span class="text-[10px] text-slate-400 uppercase tracking-wider">Qty Placeholder</span>
+                    <input type="text" id="print-quantity-placeholder" value="" placeholder="e.g. qty"
+                      class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <h2 class="fs-section-title" data-fs-tab="preview-data">Preview Data
+              <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                aria-label="Collapse panel">
+                <span class="material-icons-round text-base">chevron_left</span>
+              </button>
+            </h2>
+            <!-- Preview Data: sample values for the placeholders found in element Content -->
+            <div data-fs-tab="preview-data">
+              <div id="preview-data-panel" class="p-4 text-slate-500 text-xs space-y-3"></div>
+            </div>
+
+            <h2 class="fs-section-title" data-fs-tab="offsets">Offset (Advanced)
+              <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                aria-label="Collapse panel">
+                <span class="material-icons-round text-base">chevron_left</span>
+              </button>
+            </h2>
+            <!-- Position & Offsets -->
+            <div data-fs-tab="offsets">
+              <div class="p-4 text-slate-500 text-xs space-y-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block font-medium text-slate-700 mb-1 flex justify-between">
+                      Home X <a
+                        href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-lh.html"
+                        target="_blank" class="text-blue-500 hover:underline">^LH</a>
+                    </label>
+                    <input type="number" id="home-x" value="0" min="0"
+                      class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
+                  </div>
+                  <div>
+                    <label class="block font-medium text-slate-700 mb-1">Home Y</label>
+                    <input type="number" id="home-y" value="0" min="0"
+                      class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block font-medium text-slate-700 mb-1 flex justify-between">
+                    Label Vertical Shift <a
+                      href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-lt.html"
+                      target="_blank" class="text-blue-500 hover:underline">^LT</a>
+                  </label>
+                  <input type="number" id="label-top" value="0"
+                    class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
+                </div>
+                <div>
+                  <label for="label-shift" class="block font-medium text-slate-700 mb-1 flex justify-between">
+                    Label Horizontal Shift <a
+                      href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-ls.html"
+                      target="_blank" class="text-blue-500 hover:underline">^LS</a>
+                  </label>
+                  <input type="number" id="label-shift" value="0" min="-9999" max="9999" step="1"
+                    aria-describedby="label-shift-help"
+                    class="w-full rounded-md border border-slate-200 py-1.5 px-2 text-xs text-slate-700 focus:ring-1 focus:ring-blue-500 focus:border-blue-500 bg-white" />
+                </div>
+              </div>
+            </div>
+
+            <h2 class="fs-section-title" data-fs-tab="font">Font Settings
+              <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                aria-label="Collapse panel">
+                <span class="material-icons-round text-base">chevron_left</span>
+              </button>
+            </h2>
+            <!-- Font Settings -->
+            <div data-fs-tab="font">
+              <div class="p-4 text-slate-500 text-xs space-y-3">
+                <div>
+                  <label class="block font-medium text-slate-700 mb-1 flex justify-between">
+                    Default Font <a
+                      href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-cf.html"
+                      target="_blank" class="text-blue-500 hover:underline">^CF</a>
+                  </label>
+                  <!-- The canonical value lives on this select (kept out of view);
+                       #font-picker renders the specimen-row popover that drives it. -->
+                  <select id="font-id" class="sr-only" tabindex="-1" aria-hidden="true">
+                    <option value="0">0 - Scalable</option>
+                    <option value="A" selected>A - 9×5</option>
+                    <option value="B">B - 11×7</option>
+                    <option value="C">C - 18×10</option>
+                    <option value="D">D - 18×10</option>
+                    <option value="E">E - 28×15</option>
+                    <option value="F">F - 26×13</option>
+                    <option value="G">G - 60×40</option>
+                    <option value="H">H - 21×13</option>
+                    <option value="P">P - 20×18</option>
+                    <option value="Q">Q - 28×24</option>
+                    <option value="R">R - 35×31</option>
+                    <option value="S">S - 40×35</option>
+                    <option value="T">T - 48×42</option>
+                    <option value="U">U - 59×53</option>
+                    <option value="V">V - 80×71</option>
+                  </select>
+                  <div id="font-picker"></div>
+                  <p class="text-[10px] text-slate-400 mt-1">Applies to every text field that has no font override.</p>
+                </div>
+                <div id="default-font-size-controls" class="grid grid-cols-2 gap-2"></div>
+                <!-- Custom Fonts Sub-section -->
+                <div class="pt-2 border-t border-slate-100">
+                  <label class="block font-medium text-slate-700 mb-2 flex justify-between">
+                    Custom Fonts
+                    <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-cw.html"
+                      target="_blank" class="text-blue-500 hover:underline">^CW</a>
+                  </label>
+                  <div id="custom-fonts-list" class="space-y-2 mb-4">
+                    <!-- Custom fonts will be rendered here -->
                   </div>
                   <div class="mb-2">
-                    <input type="file" id="stored-graphic-upload" accept="image/*" class="hidden" />
-                    <button id="upload-stored-graphic-btn" type="button"
+                    <input type="file" id="custom-font-upload" accept=".ttf,font/ttf,font/truetype" class="hidden" />
+                    <button id="upload-custom-font-btn" type="button"
                       class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md border border-dashed border-blue-300 text-blue-600 hover:bg-blue-50 transition-colors">
                       <span class="material-icons-round text-sm">upload</span>
-                      <span>Upload image</span>
+                      <span>Upload TTF</span>
                     </button>
-                    <p class="text-[11px] text-slate-500 mt-1">Exported labels reference these images by name. Download each image's install ZPL and send it to the printer before printing. Printer installation is not verified here.</p>
+                    <p class="text-[9px] text-slate-400 mt-1">Embedded in the template for canvas and API previews. Maximum 10 MB (over 2 MB: canvas preview only); verify the font license.</p>
                   </div>
-                  <p class="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Or add a printer-resident graphic</p>
-                  <div class="grid grid-cols-[1fr_auto] gap-2 items-end">
+                  <p class="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Or add a printer-resident font</p>
+                  <div class="grid grid-cols-[1fr_2fr_auto] gap-2 items-end">
                     <div>
-                      <label for="new-graphic-path" class="text-[10px] text-slate-400 uppercase tracking-wider">Path</label>
-                      <input type="text" id="new-graphic-path" placeholder="R:LOGO.GRF"
+                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">ID</span>
+                      <input type="text" id="new-font-id" maxlength="1" placeholder="M"
+                        class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white uppercase" />
+                    </div>
+                    <div>
+                      <span class="text-[10px] text-slate-400 uppercase tracking-wider">Font File</span>
+                      <input type="text" id="new-font-file" placeholder="E:font_name.TTF"
                         class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
                     </div>
-                    <button id="add-stored-graphic-btn"
+                    <button id="add-custom-font-btn"
                       class="flex items-center justify-center px-1.5 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 transition-colors"
-                      title="Add Stored Graphic">
+                      title="Add Custom Font">
                       <span class="material-icons-round text-sm">add</span>
                     </button>
                   </div>
-                  <p id="stored-graphic-error" class="text-red-500 text-[10px] mt-1 hidden"></p>
+                  <p id="custom-font-error" class="text-red-500 text-[10px] mt-1 hidden"></p>
                 </div>
-              </details>
+              </div>
             </div>
-          </aside>
 
-          <!-- Main Area -->
-          <div class="lg:col-span-10 lg:col-start-3">
-
-            <!-- Center Column: Preview + ZPL, Right Column: Properties -->
-            <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
-
-              <div class="space-y-6">
-                <!-- Preview Panel -->
-                <div id="preview-card"
-                  class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden flex flex-col min-h-[500px]">
-                  <div
-                    class="border-b border-slate-100 bg-slate-50 px-4 py-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                    <h2 class="font-semibold text-slate-700 text-sm">Live Preview</h2>
-                    <!-- Mode Switcher. The id is on the outer wrapper because that
-                         is the element fullscreen floats as a pill — hiding the
-                         button group alone would leave the empty pill behind. -->
-                    <div id="preview-mode-switch" class="flex flex-col items-center gap-1.5">
-                      <div class="flex items-center gap-4">
-                        <div class="flex gap-1 p-1 bg-slate-200/60 rounded-lg" role="group"
-                          aria-label="Preview mode">
-                          <button id="mode-canvas-btn" aria-pressed="true"
-                            data-tooltip="Edit mode — drag &amp; resize on canvas"
-                            class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-700 shadow-sm transition focus:outline-none">
-                            Edit
-                          </button>
-                          <div id="mode-overlay-btn" aria-pressed="false" role="button" tabindex="0"
-                            data-tooltip="Overlay mode — edit on canvas over the Labelary preview"
-                            class="px-3 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition focus:outline-none flex items-center gap-2 cursor-pointer select-none">
-                            Overlay
-                            <span id="overlay-opacity-control" class="hidden flex items-center gap-2">
-                              <span class="w-px h-3.5 bg-slate-300"></span>
-                              <input id="overlay-opacity-slider" type="range" min="10" max="80" value="40" step="5"
-                                class="w-24 accent-blue-500 cursor-pointer" aria-label="Preview image opacity">
-                              <span id="overlay-opacity-value" class="text-[10px] font-bold tabular-nums">40%</span>
-                            </span>
-                          </div>
-                          <button id="mode-api-btn" aria-pressed="false"
-                            data-tooltip="Preview mode — render via Labelary API"
-                            class="px-3 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition focus:outline-none">
-                            Preview
-                          </button>
-                        </div>
-
-                      </div>
-
-                    </div>
-                    <div id="header-controls" class="flex items-center justify-end gap-3">
-                      <div id="undo-redo-group"
-                        class="flex items-center rounded border border-blue-100 bg-blue-50 overflow-hidden">
-                        <button id="undo-btn" disabled
-                          class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold text-blue-600 hover:bg-blue-100 px-3 py-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:text-slate-400"
-                          data-tooltip="Undo (Ctrl+Z)">
-                          <span class="material-icons-round text-sm">undo</span>
-                          <span class="btn-label">Undo</span>
-                        </button>
-                        <div class="w-px h-5 bg-blue-100"></div>
-                        <button id="redo-btn"
-                          class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold text-blue-600 hover:bg-blue-100 px-3 py-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:text-slate-400"
-                          data-tooltip="Redo (Ctrl+Shift+Z)" disabled>
-                          <span class="material-icons-round text-sm">redo</span>
-                          <span class="btn-label">Redo</span>
-                        </button>
-                      </div>
-                      <button id="history-toggle-btn" data-tooltip="Toggle edit history panel"
-                        class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded transition-colors">
-                        <span class="material-icons-round text-sm">history</span>
-                        <span class="btn-label">History</span>
-                        <span id="history-count-chip" class="history-count-chip" aria-hidden="true">0</span>
-                      </button>
-                      <button id="fullscreen-exit-btn" data-tooltip="Exit fullscreen">
-                        <span class="material-icons-round">zoom_in_map</span>
-                      </button>
-                    </div>
+            <h2 class="fs-section-title" data-fs-tab="graphics">Graphics
+              <button type="button" class="fs-chevron-btn" data-fs-section-collapse data-tooltip="Collapse panel"
+                aria-label="Collapse panel">
+                <span class="material-icons-round text-base">chevron_left</span>
+              </button>
+            </h2>
+            <!-- Graphics: the label's graphic storage (~DG), recalled by ^XG / ^IM -->
+            <div data-fs-tab="graphics">
+              <div class="p-4 text-slate-500 text-xs space-y-3">
+                <label class="block font-medium text-slate-700 mb-2 flex justify-between">
+                  Stored Graphics
+                  <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands/r-zpl-xg.html"
+                    target="_blank" class="text-blue-500 hover:underline">^XG</a>
+                </label>
+                <div id="stored-graphics-list" class="space-y-2 mb-4">
+                  <!-- Stored graphics will be rendered here -->
+                </div>
+                <div class="mb-2">
+                  <input type="file" id="stored-graphic-upload" accept="image/*" class="hidden" />
+                  <button id="upload-stored-graphic-btn" type="button"
+                    class="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-md border border-dashed border-blue-300 text-blue-600 hover:bg-blue-50 transition-colors">
+                    <span class="material-icons-round text-sm">upload</span>
+                    <span>Upload image</span>
+                  </button>
+                  <p class="text-[11px] text-slate-500 mt-1">Exported labels reference these images by name. Download each image's install ZPL and send it to the printer before printing. Printer installation is not verified here.</p>
+                </div>
+                <p class="text-[10px] text-slate-400 mb-1 uppercase tracking-wider">Or add a printer-resident graphic</p>
+                <div class="grid grid-cols-[1fr_auto] gap-2 items-end">
+                  <div>
+                    <label for="new-graphic-path" class="text-[10px] text-slate-400 uppercase tracking-wider">Path</label>
+                    <input type="text" id="new-graphic-path" placeholder="R:LOGO.GRF"
+                      class="w-full rounded-md border border-slate-200 py-1 px-2 text-xs text-slate-700 bg-white" />
                   </div>
-                  <div
-                    class="p-6 flex-grow flex flex-col items-center justify-center bg-slate-50 relative min-h-[450px] overflow-hidden"
-                    id="preview-container" data-mode="canvas" data-marquee-surface>
+                  <button id="add-stored-graphic-btn"
+                    class="flex items-center justify-center px-1.5 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-blue-50 hover:border-blue-300 hover:text-blue-600 transition-colors"
+                    title="Add Stored Graphic">
+                    <span class="material-icons-round text-sm">add</span>
+                  </button>
+                </div>
+                <p id="stored-graphic-error" class="text-red-500 text-[10px] mt-1 hidden"></p>
+              </div>
+            </div>
+          </div>
+        </aside>
 
-                    <!-- Floating fullscreen toggle (top-right of the canvas, normal view only). -->
-                    <button id="fullscreen-toggle-btn" data-tooltip="Enter fullscreen"
-                      class="fullscreen-btn-floating flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded transition-colors">
-                      <span id="fullscreen-toggle-icon" class="material-icons-round text-sm">zoom_out_map</span>
-                      <span id="fullscreen-toggle-label" class="btn-label">Fullscreen</span>
-                    </button>
-
-                    <!-- Rendering indicator island — anchored on the canvas, under the mode
-                         switcher. Appears only when a Labelary render runs longer than ~500ms. -->
-                    <div id="preview-rendering-island"
-                      class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-white border border-slate-200 shadow-md rounded-full pl-2.5 pr-3.5 py-1.5 pointer-events-none">
-                      <svg id="refresh-preview-icon" class="w-4 h-4 text-blue-500" viewBox="0 0 24 24" fill="none">
-                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
-                        </circle>
-                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z">
-                        </path>
-                      </svg>
-                      <span class="text-xs font-medium text-slate-600">Rendering…</span>
-                    </div>
-
-                    <!-- Dot grid + centered messages (visible in api/overlay modes) -->
-                    <div id="api-preview-container"
-                      class="hidden absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
-                      <div class="absolute inset-0 opacity-[0.03]"
-                        style="background-image: radial-gradient(#000 1px, transparent 1px); background-size: 20px 20px;">
-                      </div>
-                      <div id="preview-placeholder" class="text-slate-400 text-sm italic z-20">
-                        Preview will appear here
-                      </div>
-                    </div>
-
-                    <!-- Zoom/pan viewport — centered, transformed for pan. Sized to the
-                         rotated footprint of the stage (dimensions swap at 90°/270°). -->
-                    <div id="preview-viewport" class="absolute top-1/2 left-1/2 z-10"
-                      style="transform: translate(-50%, -50%);">
-                      <!-- Canvas-rotation stage — carries the view-only quarter-turn so the
-                           canvas, Labelary image, and backing rotate together and stay
-                           aligned. Purely visual: never affects ZPL output. -->
-                      <div id="preview-stage" class="absolute top-1/2 left-1/2"
-                        style="transform: translate(-50%, -50%);">
-                        <div id="preview-backing"
-                          class="hidden absolute top-0 left-0 z-0 border border-slate-200 bg-white box-border w-full h-full">
-                        </div>
-                        <img id="preview-image"
-                          class="hidden absolute top-0 left-0 shadow-lg border border-slate-200 bg-white z-10"
-                          style="image-rendering: pixelated; image-rendering: crisp-edges;" alt="Label preview" />
-                        <canvas id="label-canvas" width="799" height="399"
-                          class="shadow-lg border border-slate-200 bg-white cursor-default block relative z-20"></canvas>
-                      </div>
-                    </div>
-
-                    <!-- Error card — top-level overlay so it stacks above the viewport/backing -->
-                    <div id="preview-error"
-                      class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 bg-white rounded-xl border border-red-100 shadow-lg p-5 max-w-sm text-left pointer-events-auto">
-                      <div class="flex items-start gap-3">
-                        <div class="flex-shrink-0 w-9 h-9 rounded-lg bg-red-50 flex items-center justify-center">
-                          <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
-                          </svg>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                          <h3 class="font-semibold text-slate-800 text-sm">Couldn't render the preview</h3>
-                          <p id="preview-error-message" class="mt-1 text-xs text-slate-500 leading-relaxed">
-                            The render service didn't respond. Your design is safe — the editor kept your last
-                            successful preview.
-                          </p>
-                          <div class="flex gap-2 mt-4">
-                            <button id="preview-error-retry"
-                              class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors">
-                              Try again
-                            </button>
-                            <button id="preview-error-back"
-                              class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-4 py-2 rounded-lg transition-colors">
-                              Back to Edit
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- Floating view controls: canvas rotation + zoom (bottom-right) -->
-                    <div id="zoom-controls"
-                      class="absolute bottom-3 right-3 z-30 flex items-center gap-0.5 bg-white/95 backdrop-blur border border-slate-200 rounded-full shadow-md px-1 py-1 text-xs select-none">
-                      <button id="rotate-view-btn" aria-label="Canvas rotation: 0 degrees"
-                        class="h-7 min-w-[28px] px-1.5 inline-flex items-center justify-center gap-1 rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
-                        data-tooltip="Rotate canvas view">
-                        <span class="material-icons-round text-[16px]" aria-hidden="true">rotate_right</span>
-                        <span id="view-rotation-label" aria-live="polite"
-                          class="hidden font-medium tabular-nums"></span>
-                      </button>
-                      <div class="w-px h-4 bg-slate-200 mx-0.5" aria-hidden="true"></div>
-                      <button id="zoom-out-btn"
-                        class="w-7 h-7 inline-flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
-                        data-tooltip="Zoom out (Ctrl+-)">
-                        <span class="material-icons-round text-[16px]">remove</span>
-                      </button>
-                      <div class="relative">
-                        <button id="zoom-level-btn"
-                          class="min-w-[60px] h-7 px-2 inline-flex items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 transition-colors font-medium tabular-nums"
-                          data-tooltip="Zoom level">
-                          <span id="zoom-level-label">100%</span>
-                        </button>
-                        <div id="zoom-presets-menu"
-                          class="hidden absolute bottom-full right-0 mb-2 min-w-[140px] bg-white border border-slate-200 rounded-lg shadow-lg py-1 text-left">
-                          <button
-                            class="zoom-preset w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center justify-between"
-                            data-zoom="fit">
-                            <span>Fit</span><span class="text-slate-400 text-[10px]">Ctrl+0</span>
-                          </button>
-                          <div class="border-t border-slate-100 my-1"></div>
-                          <button class="zoom-preset w-full text-left px-3 py-1.5 hover:bg-slate-50"
-                            data-zoom="0.5">50%</button>
-                          <button
-                            class="zoom-preset w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center justify-between"
-                            data-zoom="1">
-                            <span>100%</span><span class="text-slate-400 text-[10px]">Ctrl+1</span>
-                          </button>
-                          <button class="zoom-preset w-full text-left px-3 py-1.5 hover:bg-slate-50"
-                            data-zoom="2">200%</button>
-                        </div>
-                      </div>
-                      <button id="zoom-in-btn"
-                        class="w-7 h-7 inline-flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
-                        data-tooltip="Zoom in (Ctrl+=)">
-                        <span class="material-icons-round text-[16px]">add</span>
-                      </button>
-                    </div>
-
+        <!-- Preview Panel -->
+        <div id="preview-card"
+          class="bg-white overflow-hidden flex flex-col">
+          <div
+            class="border-b border-slate-100 bg-slate-50 px-4 py-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+            <!-- Mode Switcher. The id is on the outer wrapper because that
+                 is the element that floats as a pill — hiding the
+                 button group alone would leave the empty pill behind. -->
+            <div id="preview-mode-switch" class="flex flex-col items-center gap-1.5">
+              <div class="flex items-center gap-4">
+                <div class="flex gap-1 p-1 bg-slate-200/60 rounded-lg" role="group"
+                  aria-label="Preview mode">
+                  <button id="mode-canvas-btn" aria-pressed="true"
+                    data-tooltip="Edit mode — drag &amp; resize on canvas"
+                    class="px-3 py-1 text-xs font-semibold rounded-md bg-white text-slate-700 shadow-sm transition focus:outline-none">
+                    Edit
+                  </button>
+                  <div id="mode-overlay-btn" aria-pressed="false" role="button" tabindex="0"
+                    data-tooltip="Overlay mode — edit on canvas over the Labelary preview"
+                    class="px-3 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition focus:outline-none flex items-center gap-2 cursor-pointer select-none">
+                    Overlay
+                    <span id="overlay-opacity-control" class="hidden flex items-center gap-2">
+                      <span class="w-px h-3.5 bg-slate-300"></span>
+                      <input id="overlay-opacity-slider" type="range" min="10" max="80" value="40" step="5"
+                        class="w-24 accent-blue-500 cursor-pointer" aria-label="Preview image opacity">
+                      <span id="overlay-opacity-value" class="text-[10px] font-bold tabular-nums">40%</span>
+                    </span>
                   </div>
+                  <button id="mode-api-btn" aria-pressed="false"
+                    data-tooltip="Preview mode — render via Labelary API"
+                    class="px-3 py-1 text-xs font-semibold rounded-md text-slate-500 hover:text-slate-700 transition focus:outline-none">
+                    Preview
+                  </button>
                 </div>
 
-                <button id="shortcuts-btn" data-tooltip="Show keyboard &amp; mouse shortcuts (?)"
-                  class="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-3 py-2 bg-white/95 backdrop-blur border border-slate-200 rounded-full shadow-lg hover:bg-white hover:text-blue-600 transition-all text-slate-500">
-                  <span class="material-icons-round text-lg">keyboard</span>
-                  <span class="text-xs font-medium pr-1">Shortcuts</span>
+              </div>
+
+            </div>
+            <div id="header-controls" class="flex items-center justify-end gap-3">
+              <div id="undo-redo-group"
+                class="flex items-center rounded border border-blue-100 bg-blue-50 overflow-hidden">
+                <button id="undo-btn" disabled
+                  class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold text-blue-600 hover:bg-blue-100 px-3 py-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:text-slate-400"
+                  data-tooltip="Undo (Ctrl+Z)">
+                  <span class="material-icons-round text-sm">undo</span>
                 </button>
-
-                <dialog id="shortcuts-modal" aria-labelledby="shortcuts-title"
-                  class="p-0 bg-white rounded-xl shadow-2xl w-[min(820px,92vw)] max-h-[88vh] overflow-hidden backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm">
-                    <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
-                      <div class="flex items-center gap-2.5">
-                        <span class="material-icons-round text-slate-500 text-[20px]">keyboard</span>
-                        <h3 id="shortcuts-title" class="font-semibold text-slate-800 text-sm">Keyboard &amp; Mouse
-                          Shortcuts</h3>
-                      </div>
-                      <button id="shortcuts-close" data-tooltip="Close (Esc)"
-                        class="inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors">
-                        <span class="material-icons-round text-[18px]">close</span>
-                      </button>
-                    </div>
-                    <div class="overflow-y-auto px-6 py-5 grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
-
-                      <section>
-                        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Selection
-                        </h4>
-                        <ul class="space-y-2 text-xs">
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Select
-                              element</span><span class="kbd-hint">Click element</span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Add / remove from
-                              selection</span><span class="flex gap-1 items-center"><kbd class="kbd">Shift</kbd><span
-                                class="kbd-hint">+ Click</span></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Marquee
-                              select</span><span class="kbd-hint">Drag empty area</span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Extend
-                              marquee</span><span class="flex gap-1 items-center"><kbd class="kbd">Shift</kbd><span
-                                class="kbd-hint">+ Drag empty</span></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Select
-                              all</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd
-                                class="kbd">A</kbd></span></li>
-                          <li class="flex justify-between items-center"><span
-                              class="text-slate-600">Deselect</span><span class="kbd-hint">Click empty area</span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Cycle
-                              next</span><kbd class="kbd">Tab</kbd></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Cycle
-                              previous</span><span class="flex gap-1"><kbd class="kbd">Shift</kbd><kbd
-                                class="kbd">Tab</kbd></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Cycle
-                              layers</span><span class="flex gap-1 items-center"><kbd class="kbd">Alt</kbd><span
-                                class="kbd-hint">+ Click</span></span></li>
-                        </ul>
-                      </section>
-
-                      <section>
-                        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Editing</h4>
-                        <ul class="space-y-2 text-xs">
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Move
-                              selection</span><span class="kbd-hint">Drag element</span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Resize
-                              <span class="text-slate-400">(single)</span></span><span
-                              class="kbd-hint">Drag handles</span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Nudge
-                              selection 1px</span><kbd class="kbd">Arrows</kbd></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Nudge
-                              selection 10px</span><span class="flex gap-1"><kbd class="kbd">Shift</kbd><kbd
-                                class="kbd">Arrows</kbd></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Delete
-                              selection</span><kbd class="kbd">Del</kbd></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Copy /
-                              Paste selection</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">C /
-                                V</kbd></span></li>
-                          <li class="flex justify-between items-center"><span
-                              class="text-slate-600">Duplicate selection</span><span class="flex gap-1"><kbd
-                                class="kbd">Ctrl</kbd><kbd class="kbd">D</kbd></span></li>
-                        </ul>
-                      </section>
-
-                      <section>
-                        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">History</h4>
-                        <ul class="space-y-2 text-xs">
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Undo</span><span
-                              class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Z</kbd></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Redo</span><span
-                              class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Shift+Z / Y</kbd></span>
-                          </li>
-                        </ul>
-                      </section>
-
-                      <section>
-                        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Zoom &amp;
-                          Pan</h4>
-                        <ul class="space-y-2 text-xs">
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Zoom in</span><span
-                              class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">+</kbd></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Zoom
-                              out</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd
-                                class="kbd">−</kbd></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Fit to
-                              view</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd
-                                class="kbd">0</kbd></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Zoom
-                              100%</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd
-                                class="kbd">1</kbd></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Zoom at
-                              cursor</span><span class="flex gap-1 items-center"><kbd class="kbd">Ctrl</kbd><span
-                                class="kbd-hint">+ Scroll</span></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Pan</span><span
-                              class="flex gap-1 items-center"><kbd class="kbd">Space</kbd><span class="kbd-hint">+
-                                Drag</span></span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Pan
-                              (alternate)</span><span class="kbd-hint">Middle-click drag</span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Pan
-                              horizontally</span><span class="flex gap-1 items-center"><kbd class="kbd">Shift</kbd><span
-                                class="kbd-hint">+ Scroll</span></span></li>
-                        </ul>
-                      </section>
-
-                      <section>
-                        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Canvas</h4>
-                        <ul class="space-y-2 text-xs">
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Open context
-                              menu</span><span class="kbd-hint">Right-click canvas</span></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Show smart
-                              guides <span class="text-slate-400">(single)</span></span><span
-                              class="flex gap-1 items-center"><kbd class="kbd">Ctrl</kbd><span
-                                class="kbd-hint">+ Drag / Resize</span></span></li>
-                        </ul>
-                      </section>
-
-                      <section>
-                        <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Dismiss</h4>
-                        <ul class="space-y-2 text-xs">
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Cancel drag /
-                              resize</span><kbd class="kbd">Esc</kbd></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Close history
-                              panel</span><kbd class="kbd">Esc</kbd></li>
-                          <li class="flex justify-between items-center"><span class="text-slate-600">Close this
-                              dialog</span><kbd class="kbd">Esc</kbd></li>
-                        </ul>
-                      </section>
-
-                    </div>
-                </dialog>
-
-
-                <!-- ZPL Warnings Panel -->
-                <div id="warnings-panel"
-                  class="bg-amber-50 rounded-lg shadow-sm border border-amber-300 overflow-hidden hidden">
-                  <div class="border-b border-amber-200 bg-amber-100 px-4 py-2.5 flex justify-between items-center">
-                    <div class="flex items-center gap-2">
-                      <span class="material-icons-round text-amber-600 text-base">warning</span>
-                      <h2 class="font-semibold text-amber-800 text-sm">ZPL Warnings</h2>
-                      <span id="warnings-count"
-                        class="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white min-w-[18px]">0</span>
-                    </div>
-                    <button id="warnings-dismiss-btn"
-                      class="p-1 text-amber-600 hover:text-amber-800 hover:bg-amber-200 rounded transition-colors flex items-center"
-                      data-tooltip="Toggle warnings">
-                      <span id="warnings-toggle-icon"
-                        class="material-icons-round text-[18px] leading-none">expand_more</span>
-                    </button>
-                  </div>
-                  <div id="warnings-list" class="overflow-y-auto max-h-48 p-2 space-y-1">
-                  </div>
-                </div>
-
-                <!-- ZPL Output Section -->
-                <div id="zpl-card" class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
-                  <div
-                    class="border-b border-slate-100 bg-slate-50 px-4 py-3 flex flex-wrap justify-between items-center gap-4">
-                    <div class="flex items-center gap-2 min-w-0 flex-1">
-                      <h2 class="font-semibold text-slate-700 text-sm shrink-0">ZPL Output</h2>
-                      <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands.html"
-                        target="_blank"
-                        class="text-blue-500 hover:text-blue-700 text-[10px] font-bold uppercase tracking-wider shrink-0">
-                        Reference
-                      </a>
-                      <span id="zpl-output-inline"
-                        class="fs-only font-mono text-[11px] text-slate-500 truncate min-w-0"></span>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <button id="copy-btn" disabled data-tooltip="Copy ZPL code to clipboard"
-                        class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium px-3 py-1.5 rounded transition-colors shadow-sm opacity-50 cursor-not-allowed">
-                        <span class="material-icons-round text-[14px] leading-none"
-                          aria-hidden="true">content_copy</span>
-                        <span id="copy-btn-label">Copy</span>
-                      </button>
-                      <button id="share-btn" disabled data-tooltip="Copy shareable link to clipboard"
-                        class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded transition-colors shadow-sm opacity-50 cursor-not-allowed">
-                        <span class="material-icons-round text-[14px] leading-none" aria-hidden="true">share</span>
-                        <span id="share-btn-label">Share</span>
-                      </button>
-                      <button id="zpl-collapse-btn" type="button" data-tooltip="Expand"
-                        class="fs-only inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-500 hover:bg-slate-100 transition-colors"
-                        aria-label="Toggle ZPL output">
-                        <span id="zpl-collapse-icon" class="material-icons-round text-base">expand_less</span>
-                      </button>
-                    </div>
-                  </div>
-                  <div id="zpl-output-body" class="relative">
-                    <pre id="zpl-output-highlight"
-                      class="zpl-output is-empty w-full h-96 p-4 font-mono text-xs bg-slate-50 text-slate-700 focus:outline-none resize-none border-none leading-relaxed overflow-auto"></pre>
-                    <textarea id="zpl-output-raw" readonly
-                      class="absolute inset-0 w-full h-full opacity-0 pointer-events-none"></textarea>
-                  </div>
-                </div>
+                <div class="w-px h-5 bg-blue-100"></div>
+                <button id="redo-btn"
+                  class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold text-blue-600 hover:bg-blue-100 px-3 py-1.5 transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:text-slate-400"
+                  data-tooltip="Redo (Ctrl+Shift+Z)" disabled>
+                  <span class="material-icons-round text-sm">redo</span>
+                </button>
               </div>
+              <button id="history-toggle-btn" data-tooltip="Toggle edit history panel"
+                class="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold bg-blue-50 text-blue-600 hover:bg-blue-100 px-3 py-1.5 rounded transition-colors">
+                <span class="material-icons-round text-sm">history</span>
+                <span class="btn-label">History</span>
+                <span id="history-count-chip" class="history-count-chip" aria-hidden="true">0</span>
+              </button>
+            </div>
+          </div>
+          <div
+            class="p-6 flex-grow flex flex-col items-center justify-center bg-slate-50 relative overflow-hidden"
+            id="preview-container" data-mode="canvas" data-marquee-surface>
 
-              <!-- Properties Panel -->
-              <div id="properties-card"
-                class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden flex flex-col max-h-[calc(100vh-10rem)] w-full">
-                <div class="border-b border-slate-100 bg-slate-50 px-4 py-3 flex justify-between items-center gap-2">
-                  <h2 class="font-semibold text-slate-700 text-sm">Element Properties</h2>
-                  <div class="flex items-center gap-1">
-                    <a id="zpl-doc-link" target="_blank" rel="noopener noreferrer" hidden
-                      class="text-xs text-blue-500 hover:text-blue-700 hover:underline"></a>
-                    <button type="button" class="fs-chevron-btn" data-fs-chevron="properties" data-tooltip="Collapse"
-                      aria-label="Collapse Element Properties">
-                      <span class="material-icons-round text-base">expand_less</span>
-                    </button>
-                  </div>
-                </div>
-                <div id="properties-panel" class="p-5 flex-grow font-sans overflow-y-auto [scrollbar-gutter:stable]">
-                  <p class="text-center text-slate-400 py-12 italic text-sm">Select an element to edit properties</p>
-                </div>
-              </div>
-
+            <!-- Rendering indicator island — anchored on the canvas, under the mode
+                 switcher. Appears only when a Labelary render runs longer than ~500ms. -->
+            <div id="preview-rendering-island"
+              class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-white border border-slate-200 shadow-md rounded-full pl-2.5 pr-3.5 py-1.5 pointer-events-none">
+              <svg id="refresh-preview-icon" class="w-4 h-4 text-blue-500" viewBox="0 0 24 24" fill="none">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
+                </circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z">
+                </path>
+              </svg>
+              <span class="text-xs font-medium text-slate-600">Rendering…</span>
             </div>
 
+            <!-- Dot grid + centered messages (visible in api/overlay modes) -->
+            <div id="api-preview-container"
+              class="hidden absolute inset-0 z-0 flex items-center justify-center pointer-events-none">
+              <div class="absolute inset-0 opacity-[0.03]"
+                style="background-image: radial-gradient(#000 1px, transparent 1px); background-size: 20px 20px;">
+              </div>
+              <div id="preview-placeholder" class="text-slate-400 text-sm italic z-20">
+                Preview will appear here
+              </div>
+            </div>
+
+            <!-- Zoom/pan viewport — centered, transformed for pan. Sized to the
+                 rotated footprint of the stage (dimensions swap at 90°/270°). -->
+            <div id="preview-viewport" class="absolute top-1/2 left-1/2 z-10"
+              style="transform: translate(-50%, -50%);">
+              <!-- Canvas-rotation stage — carries the view-only quarter-turn so the
+                   canvas, Labelary image, and backing rotate together and stay
+                   aligned. Purely visual: never affects ZPL output. -->
+              <div id="preview-stage" class="absolute top-1/2 left-1/2"
+                style="transform: translate(-50%, -50%);">
+                <div id="preview-backing"
+                  class="hidden absolute top-0 left-0 z-0 border border-slate-200 bg-white box-border w-full h-full">
+                </div>
+                <img id="preview-image"
+                  class="hidden absolute top-0 left-0 shadow-lg border border-slate-200 bg-white z-10"
+                  style="image-rendering: pixelated; image-rendering: crisp-edges;" alt="Label preview" />
+                <canvas id="label-canvas" width="799" height="399"
+                  class="shadow-lg border border-slate-200 bg-white cursor-default block relative z-20"></canvas>
+              </div>
+            </div>
+
+            <!-- Error card — top-level overlay so it stacks above the viewport/backing -->
+            <div id="preview-error"
+              class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 bg-white rounded-xl border border-red-100 shadow-lg p-5 max-w-sm text-left pointer-events-auto">
+              <div class="flex items-start gap-3">
+                <div class="flex-shrink-0 w-9 h-9 rounded-lg bg-red-50 flex items-center justify-center">
+                  <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M12 9v2m0 4h.01M5.07 19h13.86c1.54 0 2.5-1.67 1.73-3L13.73 4a2 2 0 00-3.46 0L3.34 16c-.77 1.33.19 3 1.73 3z" />
+                  </svg>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <h3 class="font-semibold text-slate-800 text-sm">Couldn't render the preview</h3>
+                  <p id="preview-error-message" class="mt-1 text-xs text-slate-500 leading-relaxed">
+                    The render service didn't respond. Your design is safe — the editor kept your last
+                    successful preview.
+                  </p>
+                  <div class="flex gap-2 mt-4">
+                    <button id="preview-error-retry"
+                      class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-colors">
+                      Try again
+                    </button>
+                    <button id="preview-error-back"
+                      class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-4 py-2 rounded-lg transition-colors">
+                      Back to Edit
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kept outside #preview-card so it stacks above the floating panels. -->
+        <div id="zoom-controls"
+          class="flex items-center gap-0.5 bg-white/95 backdrop-blur border border-slate-200 rounded-full shadow-md px-1 py-1 text-xs select-none">
+          <button id="rotate-view-btn" aria-label="Canvas rotation: 0 degrees"
+            class="h-7 min-w-[28px] px-1.5 inline-flex items-center justify-center gap-1 rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
+            data-tooltip="Rotate canvas view">
+            <span class="material-icons-round text-[16px]" aria-hidden="true">rotate_right</span>
+            <span id="view-rotation-label" aria-live="polite"
+              class="hidden font-medium tabular-nums"></span>
+          </button>
+          <div class="w-px h-4 bg-slate-200 mx-0.5" aria-hidden="true"></div>
+          <button id="zoom-out-btn"
+            class="w-7 h-7 inline-flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
+            data-tooltip="Zoom out (Ctrl+-)">
+            <span class="material-icons-round text-[16px]">remove</span>
+          </button>
+          <div class="relative">
+            <button id="zoom-level-btn"
+              class="min-w-[60px] h-7 px-2 inline-flex items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 transition-colors font-medium tabular-nums"
+              data-tooltip="Zoom level">
+              <span id="zoom-level-label">100%</span>
+            </button>
+            <div id="zoom-presets-menu"
+              class="hidden absolute bottom-full right-0 mb-2 min-w-[140px] bg-white border border-slate-200 rounded-lg shadow-lg py-1 text-left">
+              <button
+                class="zoom-preset w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center justify-between"
+                data-zoom="fit">
+                <span>Fit</span><span class="text-slate-400 text-[10px]">Ctrl+0</span>
+              </button>
+              <div class="border-t border-slate-100 my-1"></div>
+              <button class="zoom-preset w-full text-left px-3 py-1.5 hover:bg-slate-50"
+                data-zoom="0.5">50%</button>
+              <button
+                class="zoom-preset w-full text-left px-3 py-1.5 hover:bg-slate-50 flex items-center justify-between"
+                data-zoom="1">
+                <span>100%</span><span class="text-slate-400 text-[10px]">Ctrl+1</span>
+              </button>
+              <button class="zoom-preset w-full text-left px-3 py-1.5 hover:bg-slate-50"
+                data-zoom="2">200%</button>
+            </div>
+          </div>
+          <button id="zoom-in-btn"
+            class="w-7 h-7 inline-flex items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 transition-colors"
+            data-tooltip="Zoom in (Ctrl+=)">
+            <span class="material-icons-round text-[16px]">add</span>
+          </button>
+        </div>
+
+        <button id="shortcuts-btn" data-tooltip="Show keyboard &amp; mouse shortcuts (?)"
+          class="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-3 py-2 bg-white/95 backdrop-blur border border-slate-200 rounded-full shadow-lg hover:bg-white hover:text-blue-600 transition-all text-slate-500">
+          <span class="material-icons-round text-lg">keyboard</span>
+          <span class="text-xs font-medium pr-1">Shortcuts</span>
+        </button>
+
+        <dialog id="shortcuts-modal" aria-labelledby="shortcuts-title"
+          class="p-0 bg-white rounded-xl shadow-2xl w-[min(820px,92vw)] max-h-[88vh] overflow-hidden backdrop:bg-slate-900/40 backdrop:backdrop-blur-sm">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+              <div class="flex items-center gap-2.5">
+                <span class="material-icons-round text-slate-500 text-[20px]">keyboard</span>
+                <h3 id="shortcuts-title" class="font-semibold text-slate-800 text-sm">Keyboard &amp; Mouse
+                  Shortcuts</h3>
+              </div>
+              <button id="shortcuts-close" data-tooltip="Close (Esc)"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors">
+                <span class="material-icons-round text-[18px]">close</span>
+              </button>
+            </div>
+            <div class="overflow-y-auto px-6 py-5 grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-6">
+
+              <section>
+                <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Selection
+                </h4>
+                <ul class="space-y-2 text-xs">
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Select
+                      element</span><span class="kbd-hint">Click element</span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Add / remove from
+                      selection</span><span class="flex gap-1 items-center"><kbd class="kbd">Shift</kbd><span
+                        class="kbd-hint">+ Click</span></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Marquee
+                      select</span><span class="kbd-hint">Drag empty area</span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Extend
+                      marquee</span><span class="flex gap-1 items-center"><kbd class="kbd">Shift</kbd><span
+                        class="kbd-hint">+ Drag empty</span></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Select
+                      all</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd
+                        class="kbd">A</kbd></span></li>
+                  <li class="flex justify-between items-center"><span
+                      class="text-slate-600">Deselect</span><span class="kbd-hint">Click empty area</span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Cycle
+                      next</span><kbd class="kbd">Tab</kbd></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Cycle
+                      previous</span><span class="flex gap-1"><kbd class="kbd">Shift</kbd><kbd
+                        class="kbd">Tab</kbd></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Cycle
+                      layers</span><span class="flex gap-1 items-center"><kbd class="kbd">Alt</kbd><span
+                        class="kbd-hint">+ Click</span></span></li>
+                </ul>
+              </section>
+
+              <section>
+                <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Editing</h4>
+                <ul class="space-y-2 text-xs">
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Move
+                      selection</span><span class="kbd-hint">Drag element</span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Resize
+                      <span class="text-slate-400">(single)</span></span><span
+                      class="kbd-hint">Drag handles</span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Nudge
+                      selection 1px</span><kbd class="kbd">Arrows</kbd></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Nudge
+                      selection 10px</span><span class="flex gap-1"><kbd class="kbd">Shift</kbd><kbd
+                        class="kbd">Arrows</kbd></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Delete
+                      selection</span><kbd class="kbd">Del</kbd></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Copy /
+                      Paste selection</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">C /
+                        V</kbd></span></li>
+                  <li class="flex justify-between items-center"><span
+                      class="text-slate-600">Duplicate selection</span><span class="flex gap-1"><kbd
+                        class="kbd">Ctrl</kbd><kbd class="kbd">D</kbd></span></li>
+                </ul>
+              </section>
+
+              <section>
+                <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">History</h4>
+                <ul class="space-y-2 text-xs">
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Undo</span><span
+                      class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Z</kbd></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Redo</span><span
+                      class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">Shift+Z / Y</kbd></span>
+                  </li>
+                </ul>
+              </section>
+
+              <section>
+                <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Zoom &amp;
+                  Pan</h4>
+                <ul class="space-y-2 text-xs">
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Zoom in</span><span
+                      class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd class="kbd">+</kbd></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Zoom
+                      out</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd
+                        class="kbd">−</kbd></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Fit to
+                      view</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd
+                        class="kbd">0</kbd></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Zoom
+                      100%</span><span class="flex gap-1"><kbd class="kbd">Ctrl</kbd><kbd
+                        class="kbd">1</kbd></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Zoom at
+                      cursor</span><span class="flex gap-1 items-center"><kbd class="kbd">Ctrl</kbd><span
+                        class="kbd-hint">+ Scroll</span></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Pan</span><span
+                      class="flex gap-1 items-center"><kbd class="kbd">Space</kbd><span class="kbd-hint">+
+                        Drag</span></span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Pan
+                      (alternate)</span><span class="kbd-hint">Middle-click drag</span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Pan
+                      horizontally</span><span class="flex gap-1 items-center"><kbd class="kbd">Shift</kbd><span
+                        class="kbd-hint">+ Scroll</span></span></li>
+                </ul>
+              </section>
+
+              <section>
+                <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Canvas</h4>
+                <ul class="space-y-2 text-xs">
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Open context
+                      menu</span><span class="kbd-hint">Right-click canvas</span></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Show smart
+                      guides <span class="text-slate-400">(single)</span></span><span
+                      class="flex gap-1 items-center"><kbd class="kbd">Ctrl</kbd><span
+                        class="kbd-hint">+ Drag / Resize</span></span></li>
+                </ul>
+              </section>
+
+              <section>
+                <h4 class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-3">Dismiss</h4>
+                <ul class="space-y-2 text-xs">
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Cancel drag /
+                      resize</span><kbd class="kbd">Esc</kbd></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Close history
+                      panel</span><kbd class="kbd">Esc</kbd></li>
+                  <li class="flex justify-between items-center"><span class="text-slate-600">Close this
+                      dialog</span><kbd class="kbd">Esc</kbd></li>
+                </ul>
+              </section>
+
+            </div>
+        </dialog>
+
+
+        <!-- ZPL Warnings Panel -->
+        <div id="warnings-panel"
+          class="bg-amber-50 rounded-lg shadow-sm border border-amber-300 overflow-hidden hidden">
+          <div class="border-b border-amber-200 bg-amber-100 px-4 py-2.5 flex justify-between items-center">
+            <div class="flex items-center gap-2">
+              <span class="material-icons-round text-amber-600 text-base">warning</span>
+              <h2 class="font-semibold text-amber-800 text-sm">ZPL Warnings</h2>
+              <span id="warnings-count"
+                class="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-white min-w-[18px]">0</span>
+            </div>
+            <button id="warnings-dismiss-btn"
+              class="p-1 text-amber-600 hover:text-amber-800 hover:bg-amber-200 rounded transition-colors flex items-center"
+              data-tooltip="Toggle warnings">
+              <span id="warnings-toggle-icon"
+                class="material-icons-round text-[18px] leading-none">expand_more</span>
+            </button>
+          </div>
+          <div id="warnings-list" class="overflow-y-auto max-h-48 p-2 space-y-1">
+          </div>
+        </div>
+
+        <!-- ZPL Output Section -->
+        <div id="zpl-card" class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden">
+          <div
+            class="border-b border-slate-100 bg-slate-50 px-4 py-3 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-2 min-w-0 flex-1">
+              <h2 class="font-semibold text-slate-700 text-sm shrink-0">ZPL Output</h2>
+              <a href="https://docs.zebra.com/us/en/printers/software/zpl-pg/c-zpl-zpl-commands.html"
+                target="_blank"
+                class="text-blue-500 hover:text-blue-700 text-[10px] font-bold uppercase tracking-wider shrink-0">
+                Reference
+              </a>
+              <span id="zpl-output-inline"
+                class="font-mono text-[11px] text-slate-500 truncate min-w-0"></span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="copy-btn" disabled data-tooltip="Copy ZPL code to clipboard"
+                class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium px-3 py-1.5 rounded transition-colors shadow-sm opacity-50 cursor-not-allowed">
+                <span class="material-icons-round text-[14px] leading-none"
+                  aria-hidden="true">content_copy</span>
+                <span id="copy-btn-label">Copy</span>
+              </button>
+              <button id="share-btn" disabled data-tooltip="Copy shareable link to clipboard"
+                class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium px-3 py-1.5 rounded transition-colors shadow-sm opacity-50 cursor-not-allowed">
+                <span class="material-icons-round text-[14px] leading-none" aria-hidden="true">share</span>
+                <span id="share-btn-label">Share</span>
+              </button>
+              <button id="zpl-collapse-btn" type="button" data-tooltip="Expand"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-500 hover:bg-slate-100 transition-colors"
+                aria-label="Toggle ZPL output">
+                <span id="zpl-collapse-icon" class="material-icons-round text-base">expand_more</span>
+              </button>
+            </div>
+          </div>
+          <div id="zpl-output-body" class="relative">
+            <pre id="zpl-output-highlight"
+              class="zpl-output is-empty w-full p-4 font-mono text-xs bg-slate-50 text-slate-700 focus:outline-none resize-none border-none leading-relaxed overflow-auto"></pre>
+            <textarea id="zpl-output-raw" readonly
+              class="absolute inset-0 w-full h-full opacity-0 pointer-events-none"></textarea>
+          </div>
+        </div>
+
+        <!-- Properties Panel -->
+        <div id="properties-card"
+          class="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+          <div class="border-b border-slate-100 bg-slate-50 px-4 py-3 flex justify-between items-center gap-2">
+            <h2 class="font-semibold text-slate-700 text-sm">Element Properties</h2>
+            <div class="flex items-center gap-1">
+              <a id="zpl-doc-link" target="_blank" rel="noopener noreferrer" hidden
+                class="text-xs text-blue-500 hover:text-blue-700 hover:underline"></a>
+              <button type="button" class="fs-chevron-btn" data-fs-chevron="properties" data-tooltip="Collapse"
+                aria-label="Collapse Element Properties">
+                <span class="material-icons-round text-base">expand_less</span>
+              </button>
+            </div>
+          </div>
+          <div id="properties-panel" class="p-5 flex-grow font-sans overflow-y-auto [scrollbar-gutter:stable]">
+            <p class="text-center text-slate-400 py-12 italic text-sm">Select an element to edit properties</p>
           </div>
         </div>
       </main>

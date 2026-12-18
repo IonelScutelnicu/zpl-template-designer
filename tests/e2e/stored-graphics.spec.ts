@@ -1,5 +1,5 @@
 import { test, expect, Page } from '../fixtures';
-import { ElementsPanel, ZPLOutput, buildSquarePngBuffer } from '../page-objects';
+import { ElementsPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
 
 // An 8x8 all-black GRF: 8 bytes, 1 byte per row.
 const SOLID_DG = '~DGR:LOGO.GRF,8,1,FFFFFFFFFFFFFFFF';
@@ -21,7 +21,7 @@ async function pasteZPL(page: Page, zpl: string, expectedElements: number): Prom
 }
 
 async function openGraphicsPanel(page: Page): Promise<void> {
-  await page.locator('details[data-fs-tab="graphics"] > summary').click();
+  await openTab(page, 'graphics');
 }
 
 test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
@@ -81,6 +81,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     expect(await page.locator('#zpl-output-raw').inputValue()).toContain('^FO20,20^IMR:LOGO.GRF^FS');
 
     // ^IM recalls at 1:1, so the element takes the stored bitmap's own size.
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').first().click();
     await expect(page.locator('#prop-graphic-recall')).toHaveValue('IM');
     await expect(page.locator('#prop-graphic-mag-x')).toHaveCount(0);
@@ -98,6 +99,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
   test('clamps magnification to the 1-10 ^XG range', async ({ page }) => {
     await page.goto('/?e2e=1');
     await pasteZPL(page, `${SOLID_DG}\n^XA\n^FO50,50^XGR:LOGO.GRF,4,4^FS\n^XZ`, 1);
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').first().click();
 
     await page.locator('#prop-graphic-mag-x').fill('7');
@@ -114,6 +116,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     await openGraphicsPanel(page);
 
     const chooser = page.waitForEvent('filechooser');
+    await openTab(page, 'graphics');
     await page.locator('#upload-stored-graphic-btn').click();
     await (await chooser).setFiles({ name: 'MyLogo.png', mimeType: 'image/png', buffer: buildSquarePngBuffer() });
 
@@ -148,6 +151,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     await page.goto('/?e2e=1');
     await openGraphicsPanel(page);
     await page.locator('#new-graphic-path').fill('not a path!');
+    await openTab(page, 'graphics');
     await page.locator('#add-stored-graphic-btn').click();
     await expect(page.locator('#stored-graphic-error')).toContainText('R:LOGO.GRF');
     await expect(page.locator('#stored-graphics-list')).toContainText('No stored graphics');
@@ -159,6 +163,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     await elements.addGraphicElement(buildSquarePngBuffer());
     await expect(page.locator('#zpl-output-raw')).toHaveValue(/\^GFA,/);
 
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').first().click();
     await page.locator('#prop-graphic-to-storage').click();
 
@@ -181,14 +186,15 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     await page.goto('/?e2e=1');
     const elements = new ElementsPanel(page);
     await elements.addGraphicElement(buildSquarePngBuffer());
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').first().click();
 
-    // Panel starts closed; moving to storage is what opens it.
-    const section = page.locator('details[data-fs-tab="graphics"]');
-    await expect(section).not.toHaveAttribute('open', '');
+    // Another tab is showing; moving to storage is what opens Graphics.
+    const list = page.locator('#stored-graphics-list');
+    await expect(list).toBeHidden();
     await page.locator('#prop-graphic-to-storage').click();
 
-    await expect(section).toHaveAttribute('open', '');
+    await expect(list).toBeVisible();
     await expect(page.locator('#stored-graphics-list')).toContainText('R:IMAGE.GRF');
     // The new row is flagged so it is findable in a long list.
     await expect(page.locator('#stored-graphics-list .stored-graphic-flash')).toHaveCount(1);
@@ -199,6 +205,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     await page.goto('/?e2e=1');
     const elements = new ElementsPanel(page);
     await elements.addGraphicElement(buildSquarePngBuffer());
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').first().click();
     const before = await page.locator('#zpl-output-raw').inputValue();
 
@@ -223,6 +230,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
 ^XA
 ^FO50,50^XGR:LOGO.GRF,1,1^FS
 ^XZ`, 1);
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').first().click();
 
     // No original image behind an imported ~DG, so the panel warns before the click.
@@ -244,6 +252,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
 ^XA
 ^FO50,50^XGR:LOGO.GRF,5,5^FS
 ^XZ`, 1);
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').first().click();
 
     const canvas = page.locator('#label-canvas');
@@ -293,6 +302,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
 ^XA
 ^FO50,200^XGR:LOGO.GRF,5,5^FS
 ^XZ`, 1);
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').first().click();
 
     const canvas = page.locator('#label-canvas');
@@ -361,6 +371,7 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     await page.goto('/?e2e=1');
     await pasteZPL(page, `${SOLID_DG}\n^XA\n^FO50,50^XGR:LOGO.GRF,1,1^FS\n^XZ`, 1);
 
+    await openTab(page, 'label-setup');
     await page.locator('#label-dpmm').selectOption('24'); // 8 -> 24 dpmm (x3)
     await page.locator('#density-rescale-scale-btn').click();
 

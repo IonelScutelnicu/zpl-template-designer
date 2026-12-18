@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { Page } from '@playwright/test';
-import { ElementsPanel, PropertiesPanel, ZPLOutput } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, ZPLOutput, openTab } from '../page-objects';
 
 test.describe('URL Sharing', () => {
     let elementsPanel: ElementsPanel;
@@ -140,6 +140,7 @@ test.describe('URL Sharing', () => {
             await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
             // Modify label settings
+            await openTab(page, 'label-setup');
             await page.locator('#label-width').fill('80');
             await page.locator('#label-width').dispatchEvent('input');
             await page.locator('#label-height').fill('40');

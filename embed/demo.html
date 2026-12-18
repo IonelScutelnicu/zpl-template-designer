@@ -143,12 +143,10 @@
       <label><input type="checkbox" data-panel="warnings" checked> Warnings</label>
       <label><input type="checkbox" data-panel="header" checked> Header</label>
       <label><input type="checkbox" data-panel="actions" checked> Action bar</label>
-      <label><input type="checkbox" data-panel="fullscreenToggle" checked> Fullscreen toggle</label>
       <label><input type="checkbox" data-panel="previewMode" checked> Preview mode</label>
       <label><input type="checkbox" data-panel="docLinks" checked> ZPL doc links</label>
     </span>
-    <span id="layout" title="Launch layout — also fixed when the iframe is created">
-      <label><input type="checkbox" id="fullscreen-cb" checked> Fullscreen</label>
+    <span id="layout" title="Also fixed when the iframe is created">
       <details id="hide-elements">
         <summary>Hide elements: <span id="hide-elements-count">none</span></summary>
         <div id="hide-elements-menu">
@@ -204,7 +202,6 @@
 
     var editorUrl = new URL('..', window.location.href).href;
     var panelInputs = document.querySelectorAll('#panels input[data-panel]');
-    var fullscreenCb = document.getElementById('fullscreen-cb');
 
     var hideElementsDetails = document.getElementById('hide-elements');
     var hideElementsCount = document.getElementById('hide-elements-count');
@@ -237,7 +234,6 @@
         url: editorUrl,
         hidePanels: readHiddenPanels(),
         hideElements: readHiddenElements(),
-        fullscreen: fullscreenCb.checked,
       }, callbacks));
     }
     embedEditor();
@@ -250,7 +246,6 @@
       });
     }
     panelInputs.forEach(reembedOnChange);
-    reembedOnChange(fullscreenCb);
     elementInputs.forEach(reembedOnChange);
 
     // Keep the collapsed summary honest about what's ticked.
@@ -307,7 +302,6 @@
         template: sampleTemplate,
         hidePanels: readHiddenPanels(),
         hideElements: readHiddenElements(),
-        fullscreen: fullscreenCb.checked,
       }, callbacks));
     });
   </script>

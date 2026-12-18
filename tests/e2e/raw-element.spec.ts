@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PropertiesPanel, ZPLOutput } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, ZPLOutput, openTab } from '../page-objects';
 
 /**
  * Coverage for the RAW passthrough element.
@@ -257,6 +257,7 @@ test.describe('RAW passthrough element', () => {
 
     test.describe('Lifecycle', () => {
         test('the toolbar creates an empty RAW whose text reaches the output', async ({ page }) => {
+            await openTab(page, 'add');
             await page.locator('#add-raw-btn').click();
             expect(await elementsPanel.getElementCount()).toBe(1);
 
@@ -265,6 +266,7 @@ test.describe('RAW passthrough element', () => {
         });
 
         test('typing an envelope command surfaces a warning', async ({ page }) => {
+            await openTab(page, 'add');
             await page.locator('#add-raw-btn').click();
             const warning = page.locator('#prop-raw-envelope-warning');
             await expect(warning).toBeHidden();
@@ -279,6 +281,7 @@ test.describe('RAW passthrough element', () => {
             const before = await zplOutput.getZPLCode();
             expect(before.indexOf('^RFW,H^FD1^FS')).toBeGreaterThan(before.indexOf('^FDHi^FS'));
 
+            await openTab(page, 'layers');
             await page.locator('#elements-list .element-item').nth(1).locator('.move-up-btn').click();
 
             const after = await zplOutput.getZPLCode();

@@ -20,6 +20,7 @@ const STEPS = [
   },
   {
     target: "#add-textblock-btn",
+    panel: "add",
     area: "#add-textblock-btn, #add-fieldblock-btn, #add-text-btn, #add-barcode-btn, #add-qrcode-btn, #add-box-btn, #add-line-btn, #add-circle-btn, #add-graphic-btn",
     title: "Add Elements",
     body: "Start by clicking any button to add text, barcodes, shapes, or QR codes to your label.",
@@ -35,22 +36,23 @@ const STEPS = [
   },
   {
     target: "#elements-list",
+    panel: "layers",
     title: "Elements List",
-    body: "All your elements appear here. Click to select, use arrows to reorder, or the trash icon to delete.",
+    body: "All your elements appear here, in the Layers panel. Click to select, use arrows to reorder, or the trash icon to delete.",
     icon: "list",
     position: "right",
   },
   {
-    target: "#properties-panel",
+    target: "#properties-card",
     title: "Properties Panel",
     body: "Select an element to see its properties here. Adjust position, size, font, rotation and more.",
     icon: "tune",
     position: "left",
   },
   {
-    target: "#zpl-output-highlight",
+    target: "#zpl-card",
     title: "Live ZPL Output",
-    body: "ZPL code is generated in real-time as you design. Copy it directly to your Zebra printer.",
+    body: "ZPL code is generated in real-time as you design. Expand it to see the full code, or copy it directly to your Zebra printer.",
     icon: "code",
     position: "top",
   },
@@ -71,6 +73,7 @@ const STEPS = [
   },
   {
     target: null,
+    panel: "add",
     title: "You're All Set!",
     body: "Start creating your label. You can replay this tour anytime from the Tour button in the header.",
     icon: "celebration",
@@ -79,7 +82,8 @@ const STEPS = [
 ];
 
 export class OnboardingWalkthrough {
-  constructor() {
+  constructor({ showPanel }) {
+    this._showPanel = showPanel;
     this._currentStep = 0;
     this._spotlight = null;
     this._popover = null;
@@ -156,6 +160,7 @@ export class OnboardingWalkthrough {
     if (index < 0 || index >= STEPS.length) return;
     this._currentStep = index;
     const step = STEPS[index];
+    if (step.panel) this._showPanel(step.panel);
 
     // Update content
     this._popover.querySelector('[data-wt="icon"]').textContent = step.icon;

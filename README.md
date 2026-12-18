@@ -239,6 +239,7 @@ The application uses a modular architecture for maintainability and testability:
 
 ### UI Components
 
+- `src/ui/WorkspaceController.js` — Floating editor panels: icon-rail tabs and collapse state
 - `src/ui/PropertiesPanelRenderer.js` — Property form rendering for all element types
 - `src/ui/ElementsListRenderer.js` — Elements list sidebar rendering
 - `src/ui/PropertyListenersManager.js` — Property change event handling

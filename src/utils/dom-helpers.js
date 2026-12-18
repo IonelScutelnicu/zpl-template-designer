@@ -28,7 +28,7 @@ export function autoGrowTextarea(el) {
 
   // A textarea inside a display:none panel reports scrollHeight 0 — pinning
   // that would collapse it to a sliver, and both Preview Data editors re-render
-  // while their panel is hidden (a closed fullscreen tab). Size it by line
+  // while their panel is hidden (a closed rail tab). Size it by line
   // count instead, which needs no layout, and measure on the next visible pass.
   if (!el.getClientRects().length) {
     el.style.height = '';

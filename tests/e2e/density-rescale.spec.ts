@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, ZPLOutput, buildSquarePngBuffer } from '../page-objects';
+import { ElementsPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
 
 // Density rescale (DPI - Print Density change) — see
 // src/services/DensityRescaleService.js. The dialog appears when the user
@@ -48,6 +48,7 @@ test.describe('Density rescale', () => {
 
       const before = await page.evaluate(() => (window as unknown as { appState: any }).appState.getHistoryEntries().length);
 
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('24'); // 8 -> 24 dpmm (x3)
       await page.locator('#density-rescale-scale-btn').click();
       await page.waitForTimeout(150);
@@ -90,6 +91,7 @@ test.describe('Density rescale', () => {
         Object.assign((window as unknown as { appState: any }).appState.elements.find((e: any) => e.type === 'BOX'),
           { x: 50, y: 50, width: 100, height: 50, thickness: 3 });
       });
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('24'); // 8 -> 24 dpmm (x3)
       await page.locator('#density-rescale-scale-btn').click();
       await page.waitForTimeout(150);
@@ -136,6 +138,7 @@ test.describe('Density rescale', () => {
       await page.evaluate(() => {
         (window as unknown as { appState: any }).appState.elements.find((e: any) => e.type === 'BARCODE').width = 5;
       });
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('24'); // 8 -> 24 dpmm (x3)
       await page.locator('#density-rescale-scale-btn').click();
       await page.waitForTimeout(150);
@@ -157,6 +160,7 @@ test.describe('Density rescale', () => {
         Object.assign(qrs[2], { symbology: 'PDF417', moduleWidth: 8, rowHeight: 40 }); // 24 -> 20, 120 -> 100
       });
 
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('24'); // x3
       // The dialog warns that barcodes will hit a module-size limit.
       const note = page.locator('#density-rescale-notes');
@@ -187,6 +191,7 @@ test.describe('Density rescale', () => {
         Object.assign(text, { fontId: '', fontSize: 36, fontWidth: 20 });
       });
 
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('6'); // 8 -> 6 dpmm (x0.75)
       await page.locator('#density-rescale-scale-btn').click();
       await page.waitForTimeout(150);
@@ -232,6 +237,7 @@ test.describe('Density rescale', () => {
         g.widthDots = 80; g.heightDots = 80;
       });
 
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('24'); // 8 -> 24 dpmm (x3)
       await page.locator('#density-rescale-scale-btn').click();
       await page.waitForTimeout(400); // imageToBitmap is async; handler awaits it before committing
@@ -275,6 +281,7 @@ test.describe('Density rescale', () => {
       });
       expect(before).toEqual({ w: 8, h: 4, parsed: true });
 
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('24'); // 8 -> 24 dpmm (x3)
       // A parsed graphic is scalable now, so no "can't be resized" note.
       await expect(page.locator('#density-rescale-modal')).toBeVisible();
@@ -316,6 +323,7 @@ test.describe('Density rescale', () => {
       });
       const before = await page.evaluate(() => (window as unknown as { appState: any }).appState.getHistoryEntries().length);
 
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('12');
       await page.locator('#density-rescale-keep-btn').click();
       await page.waitForTimeout(50);
@@ -334,6 +342,7 @@ test.describe('Density rescale', () => {
     });
 
     test('an empty default label applies the density with no dialog', async ({ page }) => {
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('12');
       await page.waitForTimeout(80);
       await expect(page.locator('#density-rescale-modal')).toBeHidden();
@@ -343,6 +352,7 @@ test.describe('Density rescale', () => {
 
     test('Escape closes the dialog as a cancel and reverts the density', async ({ page }) => {
       await elementsPanel.addBoxElement();
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('12');
       await expect(page.locator('#density-rescale-modal')).toBeVisible();
       await page.keyboard.press('Escape');
@@ -358,6 +368,7 @@ test.describe('Density rescale', () => {
 
     test('clicking the backdrop cancels the dialog', async ({ page }) => {
       await elementsPanel.addBoxElement();
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('12');
       await expect(page.locator('#density-rescale-modal')).toBeVisible();
       await page.mouse.click(8, 8); // backdrop, far from the centered modal
@@ -375,6 +386,7 @@ test.describe('Density rescale', () => {
       await page.evaluate(() => {
         (window as unknown as { appState: any }).appState.elements.find((e: any) => e.type === 'GRAPHIC').opaqueRaw = true;
       });
+      await openTab(page, 'label-setup');
       await page.locator('#label-dpmm').selectOption('12');
 
       const note = page.locator('#density-rescale-notes');
@@ -393,6 +405,7 @@ test.describe('Density rescale', () => {
       const target = startDpmm === 8 ? '12' : '8';
 
       // Edit label width -> schedules a debounced "label-settings" history commit.
+      await openTab(page, 'label-setup');
       const widthInput = page.locator('#label-width');
       const startWidth = Number(await widthInput.inputValue());
       await widthInput.fill(String(startWidth + 6));

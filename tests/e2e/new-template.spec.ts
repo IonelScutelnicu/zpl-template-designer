@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, ZPLOutput } from '../page-objects';
+import { ElementsPanel, ZPLOutput, openTab } from '../page-objects';
 
 test.describe('New template — start a blank label', () => {
     let elementsPanel: ElementsPanel;
@@ -14,6 +14,7 @@ test.describe('New template — start a blank label', () => {
     test('confirms, then resets canvas and label settings to defaults', async ({ page }) => {
         // Seed work: an element plus a non-default label width.
         await elementsPanel.addTextElement();
+        await openTab(page, 'label-setup');
         await page.locator('#label-width').fill('75');
         await page.locator('#label-width').dispatchEvent('change');
         expect(await elementsPanel.getElementCount()).toBe(1);

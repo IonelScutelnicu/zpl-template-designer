@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PropertiesPanel, ZPLOutput } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, ZPLOutput, openTab } from '../page-objects';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -259,11 +259,12 @@ test.describe('Import/Export - Template Persistence', () => {
         test('should preserve extended label settings in export', async ({ page }) => {
             await elementsPanel.addBoxElement(); // Export requires at least one element
 
+            await openTab(page, 'label-setup');
             await page.locator('#label-width').fill('100');
             await page.locator('#label-width').dispatchEvent('change');
 
             // Expand Printer Configuration section
-            await page.locator('details[data-fs-tab="print-config"] summary').click();
+            await openTab(page, 'print-config');
 
             await page.locator('#media-darkness').fill('20');
             await page.locator('#media-darkness').dispatchEvent('change');
@@ -305,6 +306,7 @@ test.describe('Import/Export - Template Persistence', () => {
         test('should preserve label settings in export', async ({ page }) => {
             await elementsPanel.addBoxElement(); // Export requires at least one element
 
+            await openTab(page, 'label-setup');
             await page.locator('#label-width').fill('75');
             await page.locator('#label-width').dispatchEvent('change');
             await page.locator('#label-height').fill('40');

@@ -1,5 +1,6 @@
 import { Page, Locator } from '@playwright/test';
 import { PNG } from 'pngjs';
+import { openTab } from './Workspace';
 
 /**
  * Build a 16x16 PNG buffer with a black square in the upper-left quadrant —
@@ -46,42 +47,52 @@ export class ElementsPanel {
     }
 
     async addTextElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.addTextBtn.click();
     }
 
     async addTextBlockElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.addTextBlockBtn.click();
     }
 
     async addFieldBlockElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.addFieldBlockBtn.click();
     }
 
     async addBarcodeElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.addBarcodeBtn.click();
     }
 
     async addQRCodeElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.addQRCodeBtn.click();
     }
 
     async addBoxElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.addBoxBtn.click();
     }
 
     async addLineElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.page.locator('#add-line-btn').click();
     }
 
     async addCircleElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.page.locator('#add-circle-btn').click();
     }
 
     async addDiagonalLineElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.page.locator('#add-diagonalline-btn').click();
     }
 
     async addGraphicSymbolElement(): Promise<void> {
+        await openTab(this.page, 'add');
         await this.page.locator('#add-graphicsymbol-btn').click();
     }
 
@@ -110,15 +121,18 @@ export class ElementsPanel {
     }
 
     async selectElementByIndex(index: number): Promise<void> {
+        await openTab(this.page, 'layers');
         const items = this.elementsList.locator('.element-item');
         await items.nth(index).click();
     }
 
     async selectElementById(elementId: string): Promise<void> {
+        await openTab(this.page, 'layers');
         await this.elementsList.locator(`.element-item[data-id="${elementId}"]`).click();
     }
 
     async deleteElementByIndex(index: number): Promise<void> {
+        await openTab(this.page, 'layers');
         const items = this.elementsList.locator('.element-item');
         const item = items.nth(index);
         // Hover to make delete button visible
@@ -127,6 +141,7 @@ export class ElementsPanel {
     }
 
     async deleteElementById(elementId: string): Promise<void> {
+        await openTab(this.page, 'layers');
         const item = this.elementsList.locator(`.element-item[data-id="${elementId}"]`);
         await item.hover();
         await item.locator('.delete-btn').click();
@@ -155,6 +170,7 @@ export class ElementsPanel {
     }
 
     async hasNoElements(): Promise<boolean> {
+        await openTab(this.page, 'layers');
         const placeholder = this.elementsList.locator('p.italic');
         return await placeholder.isVisible();
     }

@@ -14,6 +14,16 @@ export class Canvas {
     }
 
     /**
+     * Give the canvas the 1205x450 area the pixel baselines were captured in.
+     * The canvas bitmap scales with the Fit zoom, so its size depends on it.
+     */
+    async useBaselineArea(): Promise<void> {
+        await this.page.addStyleTag({
+            content: '#view-editor #preview-card { right: auto; bottom: auto; width: 1205px; height: 450px; }',
+        });
+    }
+
+    /**
      * Wait for the canvas to be visible and ready
      */
     async waitForReady(): Promise<void> {

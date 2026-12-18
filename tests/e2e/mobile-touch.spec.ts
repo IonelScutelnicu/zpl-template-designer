@@ -6,6 +6,30 @@ test.describe('Mobile touch canvas interactions', () => {
         await page.setViewportSize({ width: 390, height: 844 });
     });
 
+    // The panels float over the canvas, and a phone has no room beside it.
+    test('keeps the canvas clear of panels', async ({ page }) => {
+        await page.goto('/');
+        const elementsPanel = new ElementsPanel(page);
+        const card = page.locator('#elements-card');
+        await expect(card).toBeHidden();
+
+        await elementsPanel.addBoxElement();
+        await expect(card).toBeHidden();
+
+        // What a finger would actually land on at the middle of the label.
+        const hit = await page.locator('#label-canvas').evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id;
+        });
+        expect(hit).toBe('label-canvas');
+
+        for (const id of ['preview-mode-switch', 'header-controls', 'zoom-controls', 'zpl-card', 'properties-card']) {
+            const box = (await page.locator(`#${id}`).boundingBox())!;
+            expect(box.x, id).toBeGreaterThanOrEqual(0);
+            expect(box.x + box.width, id).toBeLessThanOrEqual(390);
+        }
+    });
+
     test('should select an element with a tap', async ({ page }) => {
         await page.goto('/');
         const elementsPanel = new ElementsPanel(page);

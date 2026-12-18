@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import { openTab } from '../page-objects';
 
 test.describe('Tooltips', () => {
     test.beforeEach(async ({ page }) => {
@@ -7,6 +8,7 @@ test.describe('Tooltips', () => {
 
     // 1. Element buttons show tooltips after hover delay
     test('should show tooltip for Add Text button after hover delay', async ({ page }) => {
+        await openTab(page, 'add');
         await page.locator('#add-text-btn').hover();
         await page.waitForTimeout(600);
         const tooltip = page.locator('.zpl-tooltip');
@@ -15,6 +17,7 @@ test.describe('Tooltips', () => {
     });
 
     test('should show tooltip for Add Barcode button', async ({ page }) => {
+        await openTab(page, 'add');
         await page.locator('#add-barcode-btn').hover();
         await page.waitForTimeout(600);
         const tooltip = page.locator('.zpl-tooltip');
@@ -23,6 +26,7 @@ test.describe('Tooltips', () => {
     });
 
     test('should show tooltip for Add Circle button', async ({ page }) => {
+        await openTab(page, 'add');
         await page.locator('#add-circle-btn').hover();
         await page.waitForTimeout(600);
         const tooltip = page.locator('.zpl-tooltip');
@@ -98,6 +102,7 @@ test.describe('Tooltips', () => {
 
     // 4. Tooltip disappears after mouse leaves
     test('should hide tooltip when mouse leaves button', async ({ page }) => {
+        await openTab(page, 'add');
         await page.locator('#add-text-btn').hover();
         await page.waitForTimeout(600);
         await expect(page.locator('.zpl-tooltip')).toBeVisible();
@@ -109,6 +114,7 @@ test.describe('Tooltips', () => {
 
     // 5. Tooltip does not appear before delay elapses
     test('should not show tooltip immediately on hover', async ({ page }) => {
+        await openTab(page, 'add');
         await page.locator('#add-text-btn').hover();
         // 200ms — well before the 500ms delay
         await page.waitForTimeout(200);
@@ -119,6 +125,7 @@ test.describe('Tooltips', () => {
     // 6. Tooltip updates correctly when moving between buttons (no flicker/wrong text)
     test('should show correct tooltip when moving from one button to another', async ({ page }) => {
         // Hover first button, wait for its tooltip to appear
+        await openTab(page, 'add');
         await page.locator('#add-text-btn').hover();
         await page.waitForTimeout(600);
         await expect(page.locator('.zpl-tooltip')).toContainText('Add Text element');
@@ -132,6 +139,7 @@ test.describe('Tooltips', () => {
 
     // 7. Label Setup media buttons describe their ZPL option on hover
     test('should show tooltip for Black Mark media tracking button', async ({ page }) => {
+        await openTab(page, 'label-setup');
         await page.locator('[data-media-tracking="M"]').hover();
         await page.waitForTimeout(600);
         const tooltip = page.locator('.zpl-tooltip');
@@ -142,6 +150,7 @@ test.describe('Tooltips', () => {
     });
 
     test('should show tooltip for Thermal Transfer label type button', async ({ page }) => {
+        await openTab(page, 'label-setup');
         await page.locator('[data-media-type="T"]').hover();
         await page.waitForTimeout(600);
         const tooltip = page.locator('.zpl-tooltip');
@@ -152,6 +161,7 @@ test.describe('Tooltips', () => {
 
     // 8. Properties panel buttons have tooltips (after adding an element)
     test('should show tooltip for Center Horizontally alignment button', async ({ page }) => {
+        await openTab(page, 'add');
         await page.locator('#add-box-btn').click();
         await page.locator('#prop-center-x').hover();
         await page.waitForTimeout(600);

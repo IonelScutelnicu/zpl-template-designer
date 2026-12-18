@@ -28,7 +28,7 @@ import { UrlShareService } from './services/UrlShareService.js';
 import { SmartGuideService } from './services/SmartGuideService.js';
 import { ContextMenu } from './ui/ContextMenu.js';
 import { OnboardingWalkthrough } from './ui/OnboardingWalkthrough.js';
-import { FullscreenController } from './ui/FullscreenController.js';
+import { WorkspaceController } from './ui/WorkspaceController.js';
 import { ConfirmModal } from './ui/ConfirmModal.js';
 import { DensityRescaleModal } from './ui/DensityRescaleModal.js';
 import { analyzeRescale, applyRescale } from './services/DensityRescaleService.js';
@@ -245,7 +245,7 @@ let attachFontTargetId = null;
 let attachGraphicTargetPath = null;
 let confirmModal;
 let propertyListenersManager;
-let fullscreen;
+let workspace;
 
 // DOM Elements
 const addTextBlockBtn = document.getElementById("add-textblock-btn");
@@ -381,7 +381,6 @@ const renderingIsland = document.getElementById("preview-rendering-island");
 const warningsPanel = document.getElementById("warnings-panel");
 const warningsList = document.getElementById("warnings-list");
 const warningsCount = document.getElementById("warnings-count");
-const warningsDismissBtn = document.getElementById("warnings-dismiss-btn");
 const modeCanvasBtn = document.getElementById("mode-canvas-btn");
 const modeOverlayBtn = document.getElementById("mode-overlay-btn");
 const modeApiBtn = document.getElementById("mode-api-btn");
@@ -470,9 +469,9 @@ export function initApp() {
     resetDriveDoc();
   };
 
-  // Initialize fullscreen controller (workspace layout state)
-  fullscreen = new FullscreenController();
-  fullscreen.init();
+  // Initialize workspace controller (floating panels + icon rail)
+  workspace = new WorkspaceController();
+  workspace.init();
 
   // Initialize canvas renderer
   canvasRenderer = new CanvasRenderer('label-canvas');
@@ -1028,18 +1027,6 @@ export function initApp() {
     shortcutsModal.showModal();
   });
 
-  // Warnings panel event listeners. The dismiss button collapses the
-  // panel to its header rather than closing it — in fullscreen it toggles
-  // the chip's expanded state, in normal view a collapsed class.
-  warningsDismissBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (document.getElementById('view-editor').classList.contains('is-fullscreen')) {
-      warningsPanel.classList.toggle('fs-chip-expanded');
-    } else {
-      warningsPanel.classList.toggle('warnings-collapsed');
-    }
-  });
-
   warningsList.addEventListener("click", (e) => {
     const item = e.target.closest('.warning-item[data-element-id]');
     if (!item) return;
@@ -1499,12 +1486,9 @@ export function initApp() {
 
   // Initialize onboarding walkthrough (not in embed mode — hosts don't
   // want a first-run tour inside their app)
-  const walkthrough = new OnboardingWalkthrough();
+  const walkthrough = new OnboardingWalkthrough({ showPanel: (panel) => workspace.focusPanel(panel) });
   if (!isEmbedMode()) walkthrough.init();
-  document.getElementById('tour-btn').addEventListener('click', () => {
-    if (fullscreen.isOn()) fullscreen.exit();
-    walkthrough.start();
-  });
+  document.getElementById('tour-btn').addEventListener('click', () => walkthrough.start());
 
   if (isEmbedMode()) {
     // The load that opens the session owns history; a host swapping the
@@ -1536,7 +1520,7 @@ export function initApp() {
         return result.warnings;
       },
       setHostFonts: (fonts) => setHostPreviewFonts(fonts),
-      focusPanel: (panel) => fullscreen.focusPanel(panel),
+      focusPanel: (panel) => workspace.focusPanel(panel),
       getResult: () => {
         const template = JSON.parse(
           serializationService.exportTemplate(state.elements, withoutHostFontSources(state.labelSettings))
@@ -3449,18 +3433,12 @@ function syncInlinePreviewValues() {
 
 /** Open the Preview Data section and put the caret in it. */
 function revealPreviewDataPanel() {
-  const panel = document.getElementById("preview-data-panel");
-  const section = panel?.closest("details");
-  if (section) section.open = true;
-  if (fullscreen?.isOn()) fullscreen.setActiveTab("preview-data");
-  section?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  panel?.querySelector("[data-placeholder]")?.focus();
+  workspace.focusPanel("preview-data");
+  document.querySelector("#preview-data-panel [data-placeholder]")?.focus();
 }
 
 function revealGraphicsPanel(highlightPath = null) {
-  const section = storedGraphicsList?.closest("details");
-  if (section) section.open = true;
-  if (fullscreen?.isOn()) fullscreen.focusPanel("graphics");
+  workspace.focusPanel("graphics");
   if (highlightPath) {
     const entry = findGraphic(state.labelSettings.storedGraphics, highlightPath);
     requestAnimationFrame(() => storedGraphicsManager.highlight(entry?.path || highlightPath));
@@ -3555,7 +3533,7 @@ function updateZPLOutput() {
   zplOutputRaw.value = zpl;
   zplOutputHighlight.innerHTML = highlightZPL(zpl);
   zplOutputHighlight.classList.toggle("is-empty", zpl.trim().length === 0);
-  if (fullscreen) fullscreen.updateInlineZpl(zpl);
+  if (workspace) workspace.updateInlineZpl(zpl);
   schedulePreviewRefresh();
 }
 
@@ -3814,7 +3792,7 @@ async function copyTextToClipboard(text) {
 }
 
 function fallbackCopyZPL(text) {
-  // Don't select #zpl-output-raw: in fullscreen the collapsed ZPL body is
+  // Don't select #zpl-output-raw: while collapsed, the ZPL body is
   // display:none, so select() is a no-op and execCommand copies nothing
   // (while still reporting success). A temporary textarea on <body> works
   // regardless of layout.

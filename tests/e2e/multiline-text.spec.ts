@@ -2,7 +2,7 @@ import { test, expect } from '../fixtures';
 import { ElementsPanel } from '../page-objects/ElementsPanel';
 import { PropertiesPanel } from '../page-objects/PropertiesPanel';
 import { ZPLOutput } from '../page-objects/ZPLOutput';
-import { Fullscreen } from '../page-objects/Fullscreen';
+import { openTab } from '../page-objects';
 
 // Each ZPL text command breaks lines its own way, verified against the Labelary
 // API: ^FB honours \& and discards raw line feeds, ^TB honours a real line feed
@@ -175,7 +175,7 @@ test.describe('Multiline text', () => {
             await elementsPanel.selectElementByIndex(0);
             await propertiesPanel.setProperty('prop-content', '%msg%');
 
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const value = page.locator('#preview-data-panel [data-placeholder="msg"]');
             await expect(value).toBeVisible();
             expect(await value.evaluate((el) => el.tagName)).toBe('TEXTAREA');
@@ -199,20 +199,17 @@ test.describe('Multiline text', () => {
         });
 
         // The panel re-renders whether or not it is on screen. A textarea inside a
-        // display:none fullscreen tab reports scrollHeight 0, so measuring it there
+        // display:none tab reports scrollHeight 0, so measuring it there
         // used to pin height:0 and leave a collapsed sliver once the tab opened.
         test('a value box rendered while its tab is hidden opens at full height', async ({ page }) => {
-            const fullscreen = new Fullscreen(page);
-
             await elementsPanel.addTextBlockElement();
             await elementsPanel.selectElementByIndex(0);
 
-            await fullscreen.enter();
-            await fullscreen.iconRailButton('add').click();
+            await openTab(page, 'add');
 
             // Creates the placeholder — and re-renders Preview Data — while hidden.
             await propertiesPanel.setProperty('prop-content', '%msg%');
-            await fullscreen.iconRailButton('preview-data').click();
+            await openTab(page, 'preview-data');
 
             const field = page.locator('#preview-data-panel [data-placeholder="msg"]');
             await expect(field).toBeVisible();
@@ -220,10 +217,10 @@ test.describe('Multiline text', () => {
             expect(empty).toBeGreaterThan(20);
 
             // A multiline value arriving while hidden opens taller still.
-            await fullscreen.iconRailButton('add').click();
+            await openTab(page, 'add');
             await page.locator('[data-content-placeholder="msg"]').fill('one\ntwo\nthree');
             await page.locator('[data-content-placeholder="msg"]').dispatchEvent('input');
-            await fullscreen.iconRailButton('preview-data').click();
+            await openTab(page, 'preview-data');
 
             expect((await field.boundingBox())!.height).toBeGreaterThan(empty * 2);
         });
@@ -233,7 +230,7 @@ test.describe('Multiline text', () => {
             await elementsPanel.selectElementByIndex(0);
             await propertiesPanel.setProperty('prop-content', '%msg%');
 
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const field = page.locator('#preview-data-panel [data-placeholder="msg"]');
             const heightAfter = async (value: string) => {
                 await field.fill(value);
@@ -261,7 +258,7 @@ test.describe('Multiline text', () => {
             await elementsPanel.selectElementByIndex(2);
             await propertiesPanel.setProperty('prop-content', '%msg%');
 
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const value = page.locator('#preview-data-panel [data-placeholder="msg"]');
             await value.fill(TWO_LINES);
             await value.dispatchEvent('input');

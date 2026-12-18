@@ -1,5 +1,5 @@
 import { test, expect, Page } from '../fixtures';
-import { ElementsPanel, ZPLOutput, buildSquarePngBuffer } from '../page-objects';
+import { ElementsPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
 
 const dg = '~DGE:LOGO.GRF,8,1,FF80402010080402';
 
@@ -12,6 +12,7 @@ async function paste(page: Page, zpl: string) {
   await page.locator('#zpl-import-confirm-btn').click();
   if (await page.locator('#zpl-import-warnings').isVisible()) await page.locator('#zpl-import-confirm-btn').click();
   await expect(page.locator('#elements-list .element-item')).toHaveCount(1);
+  await openTab(page, 'layers');
   await page.locator('#elements-list .element-item').click();
 }
 
@@ -70,6 +71,7 @@ test('unresolved typeset anchor stays stable when an image is attached', async (
   expect(await page.locator('#zpl-output-raw').inputValue()).toContain(field);
   await page.locator('#prop-graphic-open-panel').click();
   const chooser = page.waitForEvent('filechooser');
+  await openTab(page, 'graphics');
   await page.locator('.attach-stored-graphic').click();
   await (await chooser).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: buildSquarePngBuffer() });
   await expect(page.locator('#stored-graphics-list')).toContainText('Image attached');
@@ -109,6 +111,7 @@ for (const orientation of ['R', 'I', 'B']) {
   test(`moving an image rotated ${orientation} preserves print and editable round-trip`, async ({ page }) => {
     await page.goto('/?e2e=1');
     await new ElementsPanel(page).addGraphicElement(buildSquarePngBuffer());
+    await openTab(page, 'layers');
     await page.locator('#elements-list .element-item').click();
     await page.locator(`#properties-panel [data-orientation="${orientation}"]`).click();
     const before = await page.evaluate(() => (window as any).appState.elements[0].render());
@@ -149,7 +152,7 @@ test('Graphics opens beside the canvas and exposes usage and keyboard actions', 
   await page.locator('#label-canvas').scrollIntoViewIfNeeded();
   const before = await page.locator('#label-canvas').boundingBox();
   await page.locator('#prop-graphic-manage').click();
-  await expect(page.locator('details[data-fs-tab="graphics"]')).toHaveAttribute('open', '');
+  await expect(page.locator('#stored-graphics-list')).toBeVisible();
   const after = await page.locator('#label-canvas').boundingBox();
   expect(after?.y).toBeCloseTo(before!.y, 0);
   const list = page.locator('#stored-graphics-list');
@@ -164,10 +167,9 @@ test('Graphics opens beside the canvas and exposes usage and keyboard actions', 
   await expect(list.getByRole('button', { name: 'Rename E:LOGO.GRF' })).toBeVisible();
 });
 
-test('Manage Graphics reopens a collapsed fullscreen panel in dark mode', async ({ page }, testInfo) => {
+test('Manage Graphics reopens a collapsed panel in dark mode', async ({ page }, testInfo) => {
   await paste(page, `${dg}^XA^FO50,50^XGE:LOGO.GRF,4,4^FS^XZ`);
   await page.locator('#theme-toggle-btn').click();
-  await page.locator('#fullscreen-toggle-btn').click();
   const railButton = page.locator('#fs-icon-rail [data-fs-tab="graphics"]');
   await railButton.click();
   await railButton.click();
@@ -176,7 +178,7 @@ test('Manage Graphics reopens a collapsed fullscreen panel in dark mode', async 
   await expect(page.locator('#view-editor')).not.toHaveClass(/fs-rail-collapsed/);
   await expect(page.locator('.export-stored-graphic')).toBeVisible();
   await expect(page.locator('#label-canvas')).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('graphics-fullscreen-dark.png') });
+  await page.screenshot({ path: testInfo.outputPath('graphics-dark.png') });
 });
 
 // ZB64 covers ~DG as it does ^GF; Labelary prints a :Z64: download recalled by ^XG.

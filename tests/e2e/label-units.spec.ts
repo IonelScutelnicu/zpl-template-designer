@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, ZPLOutput } from '../page-objects';
+import { ElementsPanel, ZPLOutput, openTab } from '../page-objects';
 
 test.describe('Label dimension unit toggle (mm/in)', () => {
     test.beforeEach(async ({ page }) => {
@@ -12,6 +12,7 @@ test.describe('Label dimension unit toggle (mm/in)', () => {
         await elementsPanel.addTextElement();
         const zplBefore = await zplOutput.getZPLCode();
 
+        await openTab(page, 'label-setup');
         await page.locator('#label-unit-in').click();
 
         await expect(page.locator('#label-width')).toHaveValue('3.94');
@@ -32,6 +33,7 @@ test.describe('Label dimension unit toggle (mm/in)', () => {
         const zplOutput = new ZPLOutput(page);
         await elementsPanel.addTextElement();
 
+        await openTab(page, 'label-setup');
         await page.locator('#label-unit-in').click();
         await page.locator('#label-width').fill('5');
 
@@ -46,6 +48,7 @@ test.describe('Label dimension unit toggle (mm/in)', () => {
     });
 
     test('should clamp inch entry to the label mm range', async ({ page }) => {
+        await openTab(page, 'label-setup');
         await page.locator('#label-unit-in').click();
 
         await page.locator('#label-width').fill('20');
@@ -59,6 +62,7 @@ test.describe('Label dimension unit toggle (mm/in)', () => {
     });
 
     test('should persist the unit preference across reloads', async ({ page }) => {
+        await openTab(page, 'label-setup');
         await page.locator('#label-unit-in').click();
         expect(await page.evaluate(() => localStorage.getItem('zebra-label-unit'))).toBe('in');
 
@@ -74,6 +78,7 @@ test.describe('Label dimension unit toggle (mm/in)', () => {
         const elementsPanel = new ElementsPanel(page);
         const zplOutput = new ZPLOutput(page);
         await elementsPanel.addTextElement();
+        await openTab(page, 'label-setup');
         await page.locator('#label-unit-in').click();
 
         // New template resets label settings to 100×50 mm through

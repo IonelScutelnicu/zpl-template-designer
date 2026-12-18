@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PropertiesPanel, Canvas, ZPLOutput } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, Canvas, ZPLOutput, openTab } from '../page-objects';
 
 test.describe('ZPL bitmap font bucketing', () => {
 
@@ -827,12 +827,13 @@ test.describe('ZPL bitmap font bucketing', () => {
             await page.goto('/?e2e=1');
             elementsPanel = new ElementsPanel(page);
             zplOutput = new ZPLOutput(page);
-            // An empty label emits no ZPL, and the Font Settings section starts collapsed.
+            // An empty label emits no ZPL, and Font Settings sits behind its rail tab.
             await elementsPanel.addTextElement();
-            await page.locator('#settings-card details summary:has-text("Font Settings")').click();
+            await openTab(page, 'font');
         });
 
         async function setLabelFont(page: import('@playwright/test').Page, id: string): Promise<void> {
+            await openTab(page, 'font');
             await page.locator('#font-id').selectOption(id);
         }
 
@@ -872,6 +873,7 @@ test.describe('ZPL bitmap font bucketing', () => {
 
         test('selecting an allowed height/width emits it verbatim', async ({ page }) => {
             await setLabelFont(page, 'A');
+            await openTab(page, 'font');
             await page.locator('#default-font-height').selectOption('45');
             await page.locator('#default-font-width').selectOption('25');
             await zplOutput.verifyZPLContains('^CFA,45,25');
@@ -879,6 +881,7 @@ test.describe('ZPL bitmap font bucketing', () => {
 
         test('Proportional width omits the width parameter from ^CF', async ({ page }) => {
             await setLabelFont(page, 'A');
+            await openTab(page, 'font');
             await page.locator('#default-font-width').selectOption('25');
             await zplOutput.verifyZPLContains('^CFA,18,25');
             await page.locator('#default-font-width').selectOption('0');
@@ -890,6 +893,7 @@ test.describe('ZPL bitmap font bucketing', () => {
             await setLabelFont(page, '0');
             expect(await page.locator('#default-font-height').evaluate((el) => el.tagName)).toBe('INPUT');
             expect(await page.locator('#default-font-width').evaluate((el) => el.tagName)).toBe('INPUT');
+            await openTab(page, 'font');
             await page.locator('#default-font-height').fill('23');
             await page.locator('#default-font-height').dispatchEvent('input');
             await zplOutput.verifyZPLContains('^CF0,23');

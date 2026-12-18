@@ -1,8 +1,10 @@
 import { test, expect } from '../fixtures';
+import { openTab } from '../page-objects';
 
 test('history panel mutes redoable entries while preserving applied and active styling', async ({ page }) => {
     await page.goto('/');
 
+    await openTab(page, 'add');
     await page.locator('#add-text-btn').click();
     await page.locator('#add-box-btn').click();
     await expect(page.locator('#undo-btn')).toBeEnabled();

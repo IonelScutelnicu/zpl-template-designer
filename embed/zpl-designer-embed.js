@@ -14,11 +14,10 @@
 
   // opts.hidePanels / opts.hideElements are maps of key -> hidden, so a host
   // can keep every key it cares about listed and flip one to false.
-  // hidePanels keys: zplOutput, warnings, header, actions, fullscreenToggle,
-  // previewMode, docLinks (fullscreenToggle hides both the enter and the exit
-  // button, pinning the layout the host launched with; previewMode hides the
-  // Edit/Overlay/Preview switch, pinning the editor to Edit; docLinks hides
-  // every link out to Zebra's ZPL command reference).
+  // hidePanels keys: zplOutput, warnings, header, actions, previewMode,
+  // docLinks (previewMode hides the Edit/Overlay/Preview switch, pinning the
+  // editor to Edit; docLinks hides every link out to Zebra's ZPL command
+  // reference).
   function hiddenKeys(map) {
     var out = [];
     for (var key in map) {
@@ -28,9 +27,9 @@
   }
 
   // Launch state travels in the URL: which panels (?hidePanels=a,b) and which
-  // Add-palette element types (?hideElements=a,b) are gone, plus the layout
-  // (?fullscreen=). The editor applies all of it pre-paint (see the inline
-  // script in index.html), so nothing is visible switching in.
+  // Add-palette element types (?hideElements=a,b) are gone. The editor applies
+  // all of it pre-paint (see the inline script in index.html), so nothing is
+  // visible switching in.
   function buildEmbedUrl(opts) {
     var u = new URL(opts.url || DEFAULT_URL, window.location.href);
     u.searchParams.set('embed', '1');
@@ -38,7 +37,6 @@
     if (panels.length) u.searchParams.set('hidePanels', panels.join(','));
     var elements = hiddenKeys(opts.hideElements);
     if (elements.length) u.searchParams.set('hideElements', elements.join(','));
-    if (opts.fullscreen !== undefined) u.searchParams.set('fullscreen', opts.fullscreen ? '1' : '0');
     return u;
   }
 
@@ -132,7 +130,7 @@
         postToEditor('setPreviewData', { previewData: previewData });
       },
       // Open one of the editor's settings panels, as if the user had clicked
-      // its icon in the fullscreen rail: 'add', 'layers', 'labelSetup',
+      // its icon in the icon rail: 'add', 'layers', 'labelSetup',
       // 'printConfig', 'offsets', 'font', 'previewData'. `ready` reports the
       // list the embedded build accepts as payload.panels.
       focusPanel: function (panel) {
@@ -151,8 +149,8 @@
     /**
      * Embed the editor as an iframe.
      * ZplDesigner.embed({ container, url?, template?, zpl?, fonts?, sandbox?,
-     *                     hidePanels?, hideElements?, fullscreen?, onReady?,
-     *                     onSave?, onCancel?, onChange?, onError? })
+     *                     hidePanels?, hideElements?, onReady?, onSave?,
+     *                     onCancel?, onChange?, onError? })
      * Returns { iframe, loadTemplate(t), loadZPL(z), setPreviewData(m),
      *            setFonts(f), focusPanel(p), save(), destroy() }.
      */

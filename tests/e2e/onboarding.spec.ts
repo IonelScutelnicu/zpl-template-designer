@@ -71,6 +71,36 @@ test.describe('Onboarding Walkthrough', () => {
         await expect(popover).not.toBeVisible();
     });
 
+    // The tour walks through panels that share one rail slot, so each step has
+    // to bring its own panel up before it can be pointed at.
+    test('every step points at something on screen, whatever was open before', async ({ page }) => {
+        const popover = page.locator('.walkthrough-popover');
+        const title = popover.locator('[data-wt="title"]');
+        const spotlight = page.locator('.walkthrough-spotlight');
+        await expect(popover).toBeVisible();
+        await popover.locator('[data-wt="skip"]').click();
+
+        // Collapse everything the tour wants to show.
+        await page.locator('#fs-icon-rail [data-fs-tab="add"]').click();
+        await page.locator('[data-fs-chevron="properties"]').click();
+        await page.locator('#tour-btn').click();
+
+        const targets: Record<string, string> = {
+            'Add Elements': '#add-textblock-btn',
+            'Elements List': '#elements-list',
+            'Properties Panel': '#properties-card',
+            'Live ZPL Output': '#zpl-card',
+        };
+        for (let step = 1; step < 9; step++) {
+            await page.keyboard.press('ArrowRight');
+            await expect(popover.locator('[data-wt="counter"]')).toHaveText(`${step + 1} / 10`);
+            await expect(spotlight).toBeVisible();
+            const target = targets[(await title.textContent())!];
+            if (target) await expect(page.locator(target)).toBeVisible();
+            await expect.poll(async () => (await spotlight.boundingBox())!.width).toBeGreaterThan(30);
+        }
+    });
+
     test('can skip the tour', async ({ page }) => {
         const popover = page.locator('.walkthrough-popover');
         await expect(popover).toBeVisible();

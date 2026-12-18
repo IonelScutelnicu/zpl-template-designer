@@ -1,5 +1,6 @@
 import { test as base, expect } from '@playwright/test';
 import { setupLabelaryCacheInterceptor } from '../fixtures/labelary-cache';
+import { openTab } from '../page-objects';
 
 const DRIVE_UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/**';
 const DRIVE_LIST_URL = 'https://www.googleapis.com/drive/v3/files?*';
@@ -85,6 +86,7 @@ async function switchToView(page: import('@playwright/test').Page, view: 'editor
 }
 
 async function saveNewToDrive(page: import('@playwright/test').Page, name: string, desc: string) {
+    await openTab(page, 'add');
     await page.locator('#add-text-btn').click();
     await expect(page.locator('#elements-list .element-item')).toHaveCount(1, { timeout: 5000 });
 
@@ -156,6 +158,7 @@ test.describe('Drive → Gallery cache sync', () => {
         await expect(page.locator('#editor-doc-dot')).toBeHidden();
 
         // An edit makes the doc dirty → amber dot.
+        await openTab(page, 'add');
         await page.locator('#add-text-btn').click();
         await expect(page.locator('#elements-list .element-item')).toHaveCount(1, { timeout: 5000 });
         await expect(page.locator('#editor-doc-dot')).toBeVisible();

@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import type { Page } from '@playwright/test';
-import { ElementsPanel, PropertiesPanel, ZPLOutput, buildSquarePngBuffer } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
 
 // The label default is font A, a bitmap font, so its size controls (and those of any
 // element inheriting it) are dropdowns of the allowed magnifications — there is no
@@ -58,7 +58,7 @@ test.describe('Properties Panel - Comprehensive Property Testing', () => {
         });
 
         test('should clamp negative font height to 0', async ({ page }) => {
-            await page.locator('details[data-fs-tab="font"] summary').click();
+            await openTab(page, 'font');
             await useScalableLabelFont(page);
             await page.locator('#default-font-height').fill('22');
             await page.locator('#default-font-height').dispatchEvent('input');
@@ -74,7 +74,7 @@ test.describe('Properties Panel - Comprehensive Property Testing', () => {
         });
 
         test('should clamp negative font width to 0', async ({ page }) => {
-            await page.locator('details[data-fs-tab="font"] summary').click();
+            await openTab(page, 'font');
             await useScalableLabelFont(page);
             await page.locator('#default-font-height').fill('22');
             await page.locator('#default-font-height').dispatchEvent('input');
@@ -184,7 +184,7 @@ test.describe('Properties Panel - Comprehensive Property Testing', () => {
         });
 
         test('should clamp negative font height to 0', async ({ page }) => {
-            await page.locator('details[data-fs-tab="font"] summary').click();
+            await openTab(page, 'font');
             await useScalableLabelFont(page);
             await page.locator('#default-font-height').fill('22');
             await page.locator('#default-font-height').dispatchEvent('input');
@@ -200,7 +200,7 @@ test.describe('Properties Panel - Comprehensive Property Testing', () => {
         });
 
         test('should clamp negative font width to 0', async ({ page }) => {
-            await page.locator('details[data-fs-tab="font"] summary').click();
+            await openTab(page, 'font');
             await useScalableLabelFont(page);
             await page.locator('#default-font-height').fill('22');
             await page.locator('#default-font-height').dispatchEvent('input');
@@ -718,11 +718,12 @@ test.describe('Properties Panel - Comprehensive Property Testing', () => {
     test.describe('Label Settings - Font Settings', () => {
         test.beforeEach(async ({ page }) => {
             await elementsPanel.addTextElement();
-            await page.locator('#settings-card details summary:has-text("Font Settings")').click();
+            await openTab(page, 'font');
             await useScalableLabelFont(page);
         });
 
         test('should clamp negative default font height to 1', async ({ page }) => {
+            await openTab(page, 'font');
             await page.locator('#default-font-height').fill('25');
             await page.locator('#default-font-height').dispatchEvent('input');
             await page.locator('#default-font-width').fill('30');
@@ -736,6 +737,7 @@ test.describe('Properties Panel - Comprehensive Property Testing', () => {
         });
 
         test('should clamp negative default font width to 0 and omit from ZPL', async ({ page }) => {
+            await openTab(page, 'font');
             await page.locator('#default-font-height').fill('25');
             await page.locator('#default-font-height').dispatchEvent('input');
             await page.locator('#default-font-width').fill('30');

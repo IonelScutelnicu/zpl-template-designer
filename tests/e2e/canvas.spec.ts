@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PropertiesPanel, Canvas } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, Canvas, openTab } from '../page-objects';
 
 test.describe('Canvas - Drag, Resize, and Interactions', () => {
     let elementsPanel: ElementsPanel;
@@ -63,7 +63,7 @@ test.describe('Canvas - Drag, Resize, and Interactions', () => {
             const beforeScreenshot = await canvas.takeScreenshot();
 
             // Expand Font Settings section and update defaults
-            await page.locator('#settings-card details summary:has-text("Font Settings")').click();
+            await openTab(page, 'font');
             const heightInput = page.locator('#default-font-height');
             const widthInput = page.locator('#default-font-width');
 

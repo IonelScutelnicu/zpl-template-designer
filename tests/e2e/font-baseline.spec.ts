@@ -74,6 +74,7 @@ for (const font of FONTS) {
             elementsPanel = new ElementsPanel(page);
             propertiesPanel = new PropertiesPanel(page);
             canvas = new Canvas(page);
+            await canvas.useBaselineArea();
 
             const { widthMm, heightMm } = labelSizeMm(font);
             // Nobody listens to labelSettingsChanged, so resize the canvas
@@ -156,6 +157,7 @@ for (const fontId of ROTATION_FONTS) {
             elementsPanel = new ElementsPanel(page);
             propertiesPanel = new PropertiesPanel(page);
             canvas = new Canvas(page);
+            await canvas.useBaselineArea();
 
             await page.evaluate((dpmm) => {
                 const w = window as unknown as {

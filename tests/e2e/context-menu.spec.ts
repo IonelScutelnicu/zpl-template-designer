@@ -474,12 +474,8 @@ test.describe('Canvas Context Menu', () => {
 
     // ============== POSITIONING ==============
 
-    test('should position the menu near the cursor after page scroll', async ({ page }) => {
-        await loadApp(page, { width: 1280, height: 520 });
-        await page.locator('#preview-container').scrollIntoViewIfNeeded();
-
-        const scrollY = await page.evaluate(() => window.scrollY);
-        expect(scrollY).toBeGreaterThan(0);
+    test('should position the menu near the cursor', async ({ page }) => {
+        await loadApp(page, { width: 1280, height: 900 });
 
         const canvasBox = await getBoundingBoxOrThrow(page.locator('#label-canvas'), 'Canvas');
         const clickX = Math.round(canvasBox.x + Math.min(canvasBox.width * 0.25, 160));
@@ -493,7 +489,7 @@ test.describe('Canvas Context Menu', () => {
     });
 
     test('should keep the menu inside the preview container on narrow layouts', async ({ page }) => {
-        await loadApp(page, { width: 640, height: 520 });
+        await loadApp(page, { width: 640, height: 900 });
         await page.locator('#preview-container').scrollIntoViewIfNeeded();
 
         const canvasBox = await getBoundingBoxOrThrow(page.locator('#label-canvas'), 'Canvas');

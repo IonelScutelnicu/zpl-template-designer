@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PreviewPanel, Canvas } from '../page-objects';
+import { ElementsPanel, PreviewPanel, Canvas, openTab } from '../page-objects';
 
 const LABELARY_URL = '**/api.labelary.com/**';
 
@@ -492,6 +492,7 @@ test.describe('Preview - Canvas and API Preview Modes', () => {
             const countBefore = requestCount;
 
             // Same elements, different label width → different request signature → new render
+            await openTab(page, 'label-setup');
             const labelWidth = page.locator('#label-width');
             await labelWidth.fill('120');
             await labelWidth.dispatchEvent('input');

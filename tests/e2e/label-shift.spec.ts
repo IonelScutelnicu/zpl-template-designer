@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { Canvas, ZPLOutput } from '../page-objects';
+import { Canvas, ZPLOutput, openTab } from '../page-objects';
 import { PNG } from 'pngjs';
 import { writeFile } from 'node:fs/promises';
 
@@ -83,11 +83,11 @@ test.describe('Label Shift import and editing', () => {
 
     test('UI updates output, clamps bounds, and supports undo/redo', async ({ page }, testInfo) => {
         await new ZPLOutput(page).openZplFromContent(SAMPLE);
-        await page.locator('details[data-fs-tab="offsets"] summary').click();
+        await openTab(page, 'offsets');
         const input = page.locator('#label-shift');
         await expect(input).toHaveValue('200');
         await testInfo.attach('offset-settings', {
-            body: await page.locator('details[data-fs-tab="offsets"]').screenshot({ path: testInfo.outputPath('offset-panel.png') }), contentType: 'image/png',
+            body: await page.locator('#settings-card').screenshot({ path: testInfo.outputPath('offset-panel.png') }), contentType: 'image/png',
         });
         await expect(input).toHaveAttribute('min', '-9999');
         await expect(input).toHaveAttribute('max', '9999');

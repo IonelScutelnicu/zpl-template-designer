@@ -279,52 +279,38 @@ html.dark .walkthrough-popover {
   box-shadow: 0 20px 60px -12px rgba(0, 0, 0, 0.6);
 }
 
-/* ---- Fullscreen floating "glass" chrome ---- */
-html.dark #view-editor.is-fullscreen #elements-card,
-html.dark #view-editor.is-fullscreen #settings-card,
-html.dark #view-editor.is-fullscreen #properties-card,
-html.dark #view-editor.is-fullscreen #zpl-card {
+/* ---- Floating "glass" chrome ---- */
+html.dark #view-editor #elements-card,
+html.dark #view-editor #settings-card,
+html.dark #view-editor #properties-card,
+html.dark #view-editor #zpl-card {
   background: rgba(25, 26, 31, 0.92);
   box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
 }
-html.dark #view-editor.is-fullscreen #elements-card,
-html.dark #view-editor.is-fullscreen #settings-card,
-html.dark #view-editor.is-fullscreen #properties-card,
-html.dark #view-editor.is-fullscreen #zpl-card { border-color: var(--d-border); }
+html.dark #view-editor #elements-card,
+html.dark #view-editor #settings-card,
+html.dark #view-editor #properties-card,
+html.dark #view-editor #zpl-card { border-color: var(--d-border); }
 
-html.dark #view-editor.is-fullscreen #preview-card>.border-b>div:nth-child(2),
-html.dark #view-editor.is-fullscreen #preview-card>.border-b>div:nth-child(3) {
+html.dark #view-editor #preview-mode-switch,
+html.dark #view-editor #header-controls {
   background: rgba(25, 26, 31, 0.92);
   border-color: var(--d-border);
   box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.55);
 }
 
-html.dark #fullscreen-toggle-btn.fullscreen-btn-floating {
-  background: rgba(25, 26, 31, 0.92);
-  border-color: var(--d-border);
-  color: var(--d-text-2);
-  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.5);
-}
-html.dark #fullscreen-toggle-btn.fullscreen-btn-floating:hover {
-  background: var(--d-raised);
-  color: var(--d-accent-text);
-}
+html.dark #view-editor #undo-redo-group>.w-px { background: var(--d-border); }
+html.dark #view-editor #undo-btn,
+html.dark #view-editor #redo-btn,
+html.dark #view-editor #history-toggle-btn { color: var(--d-text-2); }
+html.dark #view-editor #undo-btn:not(:disabled):hover,
+html.dark #view-editor #redo-btn:not(:disabled):hover,
+html.dark #view-editor #history-toggle-btn:hover { background: var(--d-raised); color: var(--d-text); }
+html.dark #view-editor #history-toggle-btn { border-left-color: var(--d-border); }
+html.dark #view-editor #history-toggle-btn:hover .history-count-chip { background: var(--d-track); color: var(--d-text); }
 
-html.dark #view-editor.is-fullscreen #undo-redo-group>.w-px { background: var(--d-border); }
-html.dark #view-editor.is-fullscreen #undo-btn,
-html.dark #view-editor.is-fullscreen #redo-btn,
-html.dark #view-editor.is-fullscreen #history-toggle-btn { color: var(--d-text-2); }
-html.dark #view-editor.is-fullscreen #undo-btn:not(:disabled):hover,
-html.dark #view-editor.is-fullscreen #redo-btn:not(:disabled):hover,
-html.dark #view-editor.is-fullscreen #history-toggle-btn:hover { background: var(--d-raised); color: var(--d-text); }
-html.dark #view-editor.is-fullscreen #history-toggle-btn { border-left-color: var(--d-border); }
-html.dark #view-editor.is-fullscreen #history-toggle-btn:hover .history-count-chip { background: var(--d-track); color: var(--d-text); }
-
-html.dark #view-editor.is-fullscreen #fullscreen-exit-btn { color: var(--d-text-muted); }
-html.dark #view-editor.is-fullscreen #fullscreen-exit-btn:hover { color: var(--d-text); background: var(--d-raised); }
-
-/* Warnings chip in fullscreen */
-html.dark #view-editor.is-fullscreen #warnings-panel {
+/* Warnings chip */
+html.dark #view-editor #warnings-panel {
   background: rgba(45, 35, 12, 0.92);
   box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
 }
@@ -332,23 +318,19 @@ html.dark #view-editor.is-fullscreen #warnings-panel {
 /* Chevron + section headers inside the floating panels */
 html.dark .fs-chevron-btn { color: var(--d-text-muted); }
 html.dark .fs-chevron-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--d-text); }
-html.dark #view-editor.is-fullscreen #settings-card .fs-panel-header {
-  border-bottom-color: var(--d-border-subtle);
-  background: var(--d-subtle);
-}
 html.dark .fs-section-title {
   color: var(--d-text-2);
   border-bottom-color: var(--d-border-subtle);
   background: var(--d-subtle);
 }
 
-/* Fullscreen icon rail */
+/* Icon rail */
 html.dark #fs-icon-rail {
   background: rgba(25, 26, 31, 0.92);
   border-color: var(--d-border);
   border-right-color: var(--d-border-subtle);
 }
-html.dark #view-editor.is-fullscreen.fs-rail-collapsed #fs-icon-rail {
+html.dark #view-editor.fs-rail-collapsed #fs-icon-rail {
   border-right-color: var(--d-border);
 }
 html.dark .fs-icon-btn { color: var(--d-text-muted); }

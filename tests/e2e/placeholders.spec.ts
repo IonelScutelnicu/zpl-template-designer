@@ -2,6 +2,7 @@ import { test, expect } from '../fixtures';
 import { ElementsPanel } from '../page-objects/ElementsPanel';
 import { PropertiesPanel } from '../page-objects/PropertiesPanel';
 import { ZPLOutput } from '../page-objects/ZPLOutput';
+import { openTab } from '../page-objects';
 
 // Content is a template string that mixes literal text with %name% placeholders.
 // Production ZPL keeps the placeholders; the canvas and the Labelary preview resolve them
@@ -88,7 +89,7 @@ test.describe('Content placeholders and Preview Data', () => {
 
         test('emits the ^PQ quantity placeholder as a %name%', async ({ page }) => {
             await elementsPanel.addTextElement();
-            await page.locator('details[data-fs-tab="print-config"] summary').click();
+            await openTab(page, 'print-config');
             await page.locator('#print-quantity-placeholder').fill('qty');
             await page.locator('#print-quantity-placeholder').dispatchEvent('input');
 
@@ -102,7 +103,7 @@ test.describe('Content placeholders and Preview Data', () => {
             await elementsPanel.selectElementByIndex(0);
             await propertiesPanel.setProperty('prop-content', '%brand% — %price%');
 
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const panel = page.locator('#preview-data-panel');
             await expect(panel.locator('[data-placeholder="brand"]')).toBeVisible();
             await expect(panel.locator('[data-placeholder="price"]')).toBeVisible();
@@ -113,7 +114,7 @@ test.describe('Content placeholders and Preview Data', () => {
             await elementsPanel.selectElementByIndex(0);
             await propertiesPanel.setProperty('prop-content', 'Price: %price%');
 
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const value = page.locator('#preview-data-panel [data-placeholder="price"]');
             await value.fill('19.99');
             await value.dispatchEvent('input');
@@ -135,7 +136,7 @@ test.describe('Content placeholders and Preview Data', () => {
             // carrying its own percent stays literal too.
             await propertiesPanel.setProperty('prop-content', '50%%%% off %promo%');
 
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const value = page.locator('#preview-data-panel [data-placeholder="promo"]');
             await value.fill('10% more');
             await value.dispatchEvent('input');
@@ -165,7 +166,7 @@ test.describe('Content placeholders and Preview Data', () => {
         });
 
         test('a placeholder can be defined by hand and removed once unused', async ({ page }) => {
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const panel = page.locator('#preview-data-panel');
 
             await panel.locator('#preview-data-new').fill('lot');
@@ -184,7 +185,7 @@ test.describe('Content placeholders and Preview Data', () => {
         });
 
         test('rejects a name the Content grammar could never match', async ({ page }) => {
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const panel = page.locator('#preview-data-panel');
 
             await panel.locator('#preview-data-new').fill('9lives');
@@ -199,7 +200,7 @@ test.describe('Content placeholders and Preview Data', () => {
             await elementsPanel.selectElementByIndex(0);
             await propertiesPanel.setProperty('prop-content', '%price%');
 
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const panel = page.locator('#preview-data-panel');
             await expect(panel.locator('[data-placeholder="price"]')).toBeVisible();
             await expect(panel.locator('[data-remove-placeholder="price"]')).toHaveCount(0);
@@ -207,7 +208,7 @@ test.describe('Content placeholders and Preview Data', () => {
 
         test('keeps long placeholder names inside their card', async ({ page }) => {
             const name = 'wrapped_layout_preferences_line';
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             const panel = page.locator('#preview-data-panel');
 
             await panel.locator('#preview-data-new').fill(name);
@@ -254,7 +255,7 @@ test.describe('Content placeholders and Preview Data', () => {
             expect(await previewData(page)).toEqual({ price: '19.99' });
 
             // ...and the panel mirrors it without a re-render stealing focus.
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             await expect(page.locator('#preview-data-panel [data-placeholder="price"]')).toHaveValue('19.99');
 
             // The reverse direction syncs the inline row back.
@@ -445,7 +446,7 @@ test.describe('Content placeholders and Preview Data', () => {
 
             await expect(content).toHaveValue('%batch%');
             expect(await previewData(page)).toHaveProperty('batch', '');
-            await page.locator('details[data-fs-tab="preview-data"] summary').click();
+            await openTab(page, 'preview-data');
             await expect(page.locator('#preview-data-panel [data-placeholder="batch"]')).toBeVisible();
         });
 

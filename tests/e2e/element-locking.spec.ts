@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PropertiesPanel, Canvas, ZPLOutput } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, Canvas, ZPLOutput, openTab } from '../page-objects';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -19,6 +19,7 @@ test.describe('Element Locking', () => {
     });
 
     async function lockElementByIndex(page: import('@playwright/test').Page, index: number): Promise<void> {
+        await openTab(page, 'layers');
         const item = page.locator('#elements-list .element-item').nth(index);
         await item.hover();
         await item.locator('.lock-btn').click();
@@ -35,6 +36,7 @@ test.describe('Element Locking', () => {
     // ============== LOCK TOGGLE ==============
     test('should toggle lock state via sidebar button', async ({ page }) => {
         await elementsPanel.addBoxElement();
+        await openTab(page, 'layers');
         const item = page.locator('#elements-list .element-item').nth(0);
 
         // Initially unlocked — lock button only visible on hover

@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PreviewPanel, ZPLOutput, buildSquarePngBuffer } from '../page-objects';
+import { ElementsPanel, PreviewPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
 
 // A valid sfnt table directory (head + glyf) padded past the Labelary limit.
 // Real fonts that big are CJK families; the bytes only have to satisfy
@@ -277,7 +277,7 @@ test.describe('Custom fonts', () => {
 
   test('attaches a preview font to a reference-only font without changing its ^CW path', async ({ page }) => {
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#new-font-id').fill('M');
     await page.locator('#new-font-file').fill('E:PRESET.TTF');
     await page.locator('#add-custom-font-btn').click();
@@ -314,7 +314,7 @@ test.describe('Custom fonts', () => {
 
   test('replaces an attached preview file from the specimen, keeping the ^CW path', async ({ page }) => {
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#new-font-id').fill('M');
     await page.locator('#new-font-file').fill('E:PRESET.TTF');
     await page.locator('#add-custom-font-btn').click();
@@ -346,7 +346,7 @@ test.describe('Custom fonts', () => {
 
   test('drops element overrides to the label default when their font is removed', async ({ page }) => {
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#new-font-id').fill('K');
     await page.locator('#new-font-file').fill('E:PRESET.TTF');
     await page.locator('#add-custom-font-btn').click();
@@ -356,6 +356,7 @@ test.describe('Custom fonts', () => {
     await page.locator('#prop-font-id').selectOption('K');
     await expect(page.locator('#zpl-output-raw')).toHaveValue(/\^AKN,/);
 
+    await openTab(page, 'font');
     await page.locator('.remove-custom-font').click();
 
     // The override can't survive its font: the panel already shows "Use label
@@ -369,7 +370,7 @@ test.describe('Custom fonts', () => {
 
   test('resets the label default when the font it points at is removed', async ({ page }) => {
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#new-font-id').fill('K');
     await page.locator('#new-font-file').fill('E:PRESET.TTF');
     await page.locator('#add-custom-font-btn').click();
@@ -380,6 +381,7 @@ test.describe('Custom fonts', () => {
     await elements.addTextElement();
     expect(await page.locator('#zpl-output-raw').inputValue()).toContain('^CFK,');
 
+    await openTab(page, 'font');
     await page.locator('.remove-custom-font').click();
 
     await expect(page.locator('#font-id')).toHaveValue('A');
@@ -446,7 +448,7 @@ test.describe('Custom fonts', () => {
 
   test('picks the label default font from a grouped specimen list', async ({ page }) => {
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#font-picker .font-picker-trigger').click();
 
     const menu = page.locator('[data-menu-for="font-id"]');
@@ -481,7 +483,7 @@ test.describe('Custom fonts', () => {
     // unplaced first frame is visible.
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
 
     const { onShow, settled } = await page.evaluate(async () => {
       const trigger = document.querySelector('#font-picker .font-picker-trigger') as HTMLElement;
@@ -501,7 +503,7 @@ test.describe('Custom fonts', () => {
 
   test('closes the font picker on re-click, outside click and Escape', async ({ page }) => {
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     const trigger = page.locator('#font-picker .font-picker-trigger');
     const menu = page.locator('[data-menu-for="font-id"]');
     const chevron = page.locator('#font-picker .font-picker-chevron');
@@ -525,7 +527,7 @@ test.describe('Custom fonts', () => {
 
   test('focuses the selected option when the font picker opens', async ({ page }) => {
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#font-picker .font-picker-trigger').click();
 
     const focused = page.locator('[data-menu-for="font-id"] .font-picker-option:focus');
@@ -551,7 +553,7 @@ test.describe('Custom fonts', () => {
       await page.locator('#zpl-import-confirm-btn').click();
     }
 
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#font-picker .font-picker-trigger').click();
     const menu = page.locator('[data-menu-for="font-id"]');
     await expect(menu.locator('.font-picker-option')).toHaveCount(16);
@@ -569,7 +571,7 @@ test.describe('Custom fonts', () => {
 
   test('flags a font with no preview file in the picker', async ({ page }) => {
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#new-font-id').fill('M');
     await page.locator('#new-font-file').fill('E:PRESET.TTF');
     await page.locator('#add-custom-font-btn').click();
@@ -596,7 +598,7 @@ test.describe('Custom fonts', () => {
     await page.goto('/?e2e=1');
     const elements = new ElementsPanel(page);
     await elements.addTextElement();
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
     await page.locator('#new-font-id').fill('M');
     await page.locator('#new-font-file').fill('E:PRESET.TTF');
     await page.locator('#add-custom-font-btn').click();
@@ -796,7 +798,7 @@ test.describe('Custom fonts', () => {
       },
     }));
     await page.goto('/?e2e=1');
-    await page.locator('details[data-fs-tab="font"] > summary').click();
+    await openTab(page, 'font');
 
     const specimen = page.locator('.replace-preview-font');
     await expect(specimen).toBeVisible();

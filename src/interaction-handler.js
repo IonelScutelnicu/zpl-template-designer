@@ -463,8 +463,8 @@ export class InteractionHandler {
   handleSurfaceMouseDown(e) {
     // Left button only; middle/right stay with pan and the native menu.
     if (e.button !== 0) return;
-    // Only the bare surface starts a marquee — the canvas, the floating zoom
-    // island, the Fullscreen toggle and the error card all bubble through here.
+    // Only the bare surface starts a marquee — the canvas, the rendering
+    // island and the error card all bubble through here.
     if (e.target !== e.currentTarget) return;
     // An interaction in progress owns the state machine.
     if (this._activeTouchId !== null || this._pointerTracking) return;
@@ -1206,9 +1206,12 @@ export class InteractionHandler {
       }
     }
 
-    if (this.callbacks.onContextMenu) {
-      this.callbacks.onContextMenu(e.clientX, e.clientY, coords, element);
-    }
+    if (!this.callbacks.onContextMenu) return;
+    const open = () => this.callbacks.onContextMenu(e.clientX, e.clientY, coords, element);
+    // Linux and macOS fire contextmenu on press. Opening then would let the
+    // release light-dismiss the popover, so wait for the button to come up.
+    if (e.pointerType === 'mouse' && e.buttons) window.addEventListener('pointerup', open, { once: true });
+    else open();
   }
 
   handleKeyDown(e) {
