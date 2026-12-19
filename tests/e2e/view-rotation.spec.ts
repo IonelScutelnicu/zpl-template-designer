@@ -142,7 +142,7 @@ test.describe('Canvas rotation', () => {
             expect(half[1]).toBeGreaterThan(half[0]); // portrait again
         });
 
-        test('Fit keeps the rotated label inside the container at every angle', async ({ page }) => {
+        test('Fit centres the rotated label between the panels at every angle', async ({ page }) => {
             await useTallLabel(page);
             for (const angle of [0, 90, 180, 270]) {
                 await setRotation(page, angle);
@@ -150,12 +150,16 @@ test.describe('Canvas rotation', () => {
                 await page.waitForTimeout(150);
                 const fits = await page.evaluate(() => {
                     const vp = document.getElementById('preview-viewport').getBoundingClientRect();
-                    const pc = document.getElementById('preview-container').getBoundingClientRect();
+                    const rect = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+                    const left = Math.max(rect('#elements-card').right, rect('#settings-card').right);
+                    const right = rect('#properties-card').left;
+                    const top = rect('#preview-card > .border-b').bottom;
+                    const bottom = rect('#zpl-card').top;
                     return {
-                        insideX: vp.left >= pc.left - 1 && vp.right <= pc.right + 1,
-                        insideY: vp.top >= pc.top - 1 && vp.bottom <= pc.bottom + 1,
-                        centeredX: Math.abs(vp.left + vp.width / 2 - (pc.left + pc.width / 2)) < 2,
-                        centeredY: Math.abs(vp.top + vp.height / 2 - (pc.top + pc.height / 2)) < 2,
+                        insideX: vp.left >= left && vp.right <= right,
+                        insideY: vp.top >= top && vp.bottom <= bottom,
+                        centeredX: Math.abs((vp.left + vp.right) / 2 - (left + right) / 2) < 2,
+                        centeredY: Math.abs((vp.top + vp.bottom) / 2 - (top + bottom) / 2) < 2,
                     };
                 });
                 expect(fits, `angle ${angle}`).toEqual({

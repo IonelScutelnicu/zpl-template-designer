@@ -14,12 +14,20 @@ export class Canvas {
     }
 
     /**
-     * Give the canvas the 1205x450 area the pixel baselines were captured in.
-     * The canvas bitmap scales with the Fit zoom, so its size depends on it.
+     * Give the canvas the 1205x450 area the pixel baselines were captured in, on
+     * top of what the toolbar and left panel cover. The canvas bitmap scales with
+     * the Fit zoom, so its size depends on it.
      */
     async useBaselineArea(): Promise<void> {
+        const { left, top } = await this.page.evaluate(() => {
+            const area = document.querySelector('#preview-container')!.getBoundingClientRect();
+            return {
+                left: document.querySelector('#elements-card')!.getBoundingClientRect().right - area.left,
+                top: document.querySelector('#preview-card > .border-b')!.getBoundingClientRect().bottom - area.top,
+            };
+        });
         await this.page.addStyleTag({
-            content: '#view-editor #preview-card { right: auto; bottom: auto; width: 1205px; height: 450px; }',
+            content: `#view-editor #preview-card { right: auto; bottom: auto; width: ${1205 + left}px; height: ${450 + top}px; }`,
         });
     }
 

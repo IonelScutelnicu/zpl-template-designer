@@ -101,6 +101,28 @@ test.describe('Onboarding Walkthrough', () => {
         }
     });
 
+    test('on a phone, opens a panel only while a step points at it', async ({ page }) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.reload();
+
+        const card = page.locator('#elements-card');
+        for (let step = 1; step <= 10; step++) {
+            await expect(page.locator('[data-wt="counter"]')).toHaveText(`${step} / 10`);
+            await expect(card).toBeVisible({ visible: step === 3 || step === 5 });
+            if (step < 10) await page.keyboard.press('ArrowRight');
+        }
+        await page.locator('[data-wt="next"]').click();
+        await expect(card).toBeHidden();
+
+        // Leaving on a step that opened a panel closes it too.
+        await page.locator('#tour-btn').click();
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('ArrowRight');
+        await expect(card).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(card).toBeHidden();
+    });
+
     test('can skip the tour', async ({ page }) => {
         const popover = page.locator('.walkthrough-popover');
         await expect(popover).toBeVisible();

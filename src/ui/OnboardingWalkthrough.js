@@ -160,7 +160,7 @@ export class OnboardingWalkthrough {
     if (index < 0 || index >= STEPS.length) return;
     this._currentStep = index;
     const step = STEPS[index];
-    if (step.panel) this._showPanel(step.panel);
+    this._showPanel(step.panel, Boolean(step.panel && step.target));
 
     // Update content
     this._popover.querySelector('[data-wt="icon"]').textContent = step.icon;
@@ -373,6 +373,7 @@ export class OnboardingWalkthrough {
     if (removeListeners) {
       window.removeEventListener("resize", this._boundResize);
       document.removeEventListener("keydown", this._boundKeydown, true);
+      this._showPanel(null, false);
     }
   }
 }

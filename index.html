@@ -570,7 +570,11 @@
       display: none;
     }
 
-    /* Expanded: show body capped to 40vh */
+    /* Expanded: show body capped to 40vh, above any panel it reaches */
+    #view-editor:not(.zpl-collapsed) #zpl-card {
+      z-index: 37;
+    }
+
     #view-editor:not(.zpl-collapsed) #zpl-card #zpl-output-highlight {
       height: 40vh;
     }
@@ -1025,9 +1029,35 @@
     }
 
     /* Phones: the panels can't sit side by side. The canvas starts right of the
-       rail, the toolbar stacks, and Properties becomes a short bottom sheet.
-       WorkspaceController matches this breakpoint to keep the rail closed. */
+       rail, the toolbar stacks, and Properties becomes a short bottom sheet. */
     @media (max-width: 767px) {
+      #view-editor {
+        --opacity-row: 0px;
+      }
+
+      /* The Overlay opacity slider drops to a second row inside the pill. */
+      #view-editor:has(#overlay-opacity-control:not(.hidden)) {
+        --opacity-row: 28px;
+      }
+
+      #view-editor #preview-mode-switch {
+        position: relative;
+        border-radius: 1rem;
+        padding-bottom: calc(6px + var(--opacity-row));
+      }
+
+      #overlay-opacity-control {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 8px;
+        justify-content: center;
+      }
+
+      #overlay-opacity-control>.w-px {
+        display: none;
+      }
+
       #view-editor #preview-card {
         left: 64px;
       }
@@ -1048,7 +1078,7 @@
       }
 
       #zoom-controls {
-        top: calc(var(--hdr, 64px) + 118px);
+        top: calc(var(--hdr, 64px) + 118px + var(--opacity-row));
         bottom: auto;
         z-index: 36;
       }
@@ -1064,7 +1094,7 @@
         width: auto;
         top: auto;
         bottom: calc(84px + var(--embed-bar-h));
-        max-height: 25vh;
+        max-height: max(25vh, 180px);
       }
 
       #view-editor #zpl-card {
@@ -1072,13 +1102,76 @@
       }
 
       #view-editor #warnings-panel {
-        top: calc(var(--hdr, 64px) + 166px);
+        top: calc(var(--hdr, 64px) + 166px + var(--opacity-row));
         bottom: auto;
       }
 
       #view-editor #zpl-card a,
       #shortcuts-btn {
         display: none;
+      }
+    }
+
+    /* Short viewports (landscape phones, shallow embeds): stacking the zoom
+       controls and warnings chip under Properties would leave it no height, so
+       they move beside it and Properties runs down to the ZPL strip. */
+    @media (max-height: 640px) and (min-width: 600px) {
+      #view-editor {
+        --props-w: 320px;
+      }
+
+      #view-editor #properties-card,
+      #view-editor:has(#warnings-panel:not(.hidden)) #properties-card {
+        left: auto;
+        width: var(--props-w);
+        top: calc(var(--hdr, 64px) + 72px);
+        bottom: auto;
+        max-height: calc(100vh - var(--hdr, 64px) - 156px - var(--embed-bar-h));
+      }
+
+      #view-editor #fs-icon-rail {
+        bottom: calc(16px + var(--embed-bar-h));
+        gap: 2px;
+        overflow-y: auto;
+      }
+
+      .fs-icon-btn {
+        flex-shrink: 0;
+      }
+
+      #zoom-controls,
+      #view-editor #warnings-panel {
+        top: auto;
+        right: calc(var(--props-w) + 32px);
+        z-index: 36;
+      }
+
+      #zoom-controls {
+        bottom: calc(80px + var(--embed-bar-h));
+      }
+
+      #view-editor #warnings-panel {
+        bottom: calc(130px + var(--embed-bar-h));
+      }
+    }
+
+    @media (max-height: 640px) and (min-width: 600px) and (max-width: 767px) {
+      #view-editor {
+        --props-w: 260px;
+      }
+
+      #view-editor #preview-card>.border-b {
+        grid-template-columns: auto 1fr;
+      }
+
+      #view-editor #header-controls {
+        grid-column: 2;
+      }
+
+      #view-editor #zpl-card {
+        left: 64px;
+        width: calc(100vw - 80px);
+        transform: none;
       }
     }
   </style>

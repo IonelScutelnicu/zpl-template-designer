@@ -178,7 +178,7 @@ export class StoredGraphicsManager {
       .find(span => normalizeGraphicPath(span.dataset.path) === key)
       ?.closest('div.bg-slate-50');
     if (!row) return;
-    const scroller = row.closest('.graphics-panel-content');
+    const scroller = row.closest('#settings-card');
     if (scroller) {
       const top = row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
       scroller.scrollTo({ top: scroller.scrollTop + top - 8, behavior: 'smooth' });

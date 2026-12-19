@@ -3,11 +3,13 @@
 // and whether the rail, Properties card, ZPL strip and warnings chip are
 // collapsed. Layout itself is CSS, driven by classes on #view-editor.
 
-// Keep in sync with the phone breakpoint in index.html.
-const PHONE = window.matchMedia('(max-width: 767px)');
+// Too narrow to keep a rail panel open beside the label: it opens over the
+// canvas instead, and closes again once used.
+const COMPACT = window.matchMedia('(max-width: 1023px)');
 
 export class WorkspaceController {
-  constructor() {
+  constructor({ onLayoutChange }) {
+    this.onLayoutChange = onLayoutChange;
     this.viewEditor = document.getElementById('view-editor');
     this.zplCollapseBtn = document.getElementById('zpl-collapse-btn');
     this.zplCollapseIcon = document.getElementById('zpl-collapse-icon');
@@ -22,6 +24,7 @@ export class WorkspaceController {
     propertiesChevron.addEventListener('click', () => {
       const collapsed = document.getElementById('properties-card').classList.toggle('fs-collapsed');
       propertiesChevron.querySelector('.material-icons-round').textContent = collapsed ? 'expand_more' : 'expand_less';
+      this.onLayoutChange();
     });
 
     // Section-title chevron: collapses the content card the same way
@@ -45,11 +48,12 @@ export class WorkspaceController {
       this.warningsPanel.classList.toggle('fs-chip-expanded');
     });
 
-    // On a phone an open panel covers the canvas, so start on the rail alone and
-    // get out of the way again once an element has been added.
-    if (PHONE.matches) this.collapseRail();
+    if (COMPACT.matches) this.collapseRail();
+    COMPACT.addEventListener('change', () => {
+      if (COMPACT.matches) this.collapseRail();
+    });
     document.querySelector('#elements-card > div[data-fs-tab="add"]').addEventListener('click', (e) => {
-      if (PHONE.matches && e.target.closest('button')) this.collapseRail();
+      if (COMPACT.matches && e.target.closest('button')) this.collapseRail();
     });
 
     this.viewEditor.style.setProperty('--hdr', `${document.querySelector('header').offsetHeight}px`);
@@ -58,6 +62,7 @@ export class WorkspaceController {
   collapseRail() {
     this.viewEditor.classList.add('fs-rail-collapsed');
     this.railButtons.forEach(btn => btn.classList.remove('active'));
+    this.onLayoutChange();
   }
 
   // Open a named panel as if its rail icon had been clicked. Also used by the
@@ -67,6 +72,45 @@ export class WorkspaceController {
     this.viewEditor.classList.remove('fs-rail-collapsed');
     this.viewEditor.setAttribute('data-fs-active-tab', tab);
     this.railButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.fsTab === tab));
+    this.onLayoutChange();
+  }
+
+  // Panel for a tour step. On compact screens only a panel the step points at
+  // may stay open; any other would cover what the step is showing.
+  showTourPanel(panel, isTarget) {
+    if (COMPACT.matches && !isTarget) this.collapseRail();
+    else if (panel) this.focusPanel(panel);
+  }
+
+  // Space the open panels take from each edge of the canvas area (a DOMRect).
+  getCanvasInsets(area) {
+    const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const insets = { left: Math.max(0, rect('#fs-icon-rail').right - area.left), right: 0, top: 0, bottom: 0 };
+
+    if (!COMPACT.matches) {
+      for (const card of [rect('#elements-card'), rect('#settings-card')]) {
+        if (card.width) insets.left = Math.max(insets.left, card.right - area.left);
+      }
+    }
+
+    const toolbar = rect('#preview-card > .border-b');
+    if (toolbar.height) insets.top = Math.max(0, toolbar.bottom - area.top);
+
+    // Only the ZPL header: the expanded output is a temporary overlay.
+    const zpl = rect('#zpl-card');
+    if (zpl.height) {
+      insets.bottom = Math.max(0, area.bottom - zpl.bottom + rect('#zpl-card > div:first-child').height);
+    }
+
+    // A side panel beside the label, or on phones a sheet below it.
+    const properties = rect('#properties-card');
+    const collapsed = document.getElementById('properties-card').classList.contains('fs-collapsed');
+    if (properties.width && properties.left <= area.left) {
+      insets.bottom = Math.max(insets.bottom, area.bottom - properties.top);
+    } else if (properties.width && !collapsed) {
+      insets.right = Math.max(0, area.right - properties.left);
+    }
+    return insets;
   }
 
   toggleZplCollapsed() {

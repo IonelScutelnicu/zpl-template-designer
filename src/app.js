@@ -425,6 +425,9 @@ let zoom = 1;
 let panX = 0;
 let panY = 0;
 let isAtFit = true;
+// Edges covered by floating panels. Fit centres the label in what is left. Held
+// while the user has their own zoom/pan, so opening a panel doesn't move it.
+let canvasInsets = { left: 0, right: 0, top: 0, bottom: 0 };
 // Canvas rotation: a view-only quarter-turn of the preview stage, so a label
 // whose content reads sideways can be worked on upright. Deliberately kept out
 // of AppState.labelSettings — serialize() copies that wholesale into every
@@ -470,7 +473,7 @@ export function initApp() {
   };
 
   // Initialize workspace controller (floating panels + icon rail)
-  workspace = new WorkspaceController();
+  workspace = new WorkspaceController({ onLayoutChange: refitCanvas });
   workspace.init();
 
   // Initialize canvas renderer
@@ -1486,7 +1489,7 @@ export function initApp() {
 
   // Initialize onboarding walkthrough (not in embed mode — hosts don't
   // want a first-run tour inside their app)
-  const walkthrough = new OnboardingWalkthrough({ showPanel: (panel) => workspace.focusPanel(panel) });
+  const walkthrough = new OnboardingWalkthrough({ showPanel: (panel, isTarget) => workspace.showTourPanel(panel, isTarget) });
   if (!isEmbedMode()) walkthrough.init();
   document.getElementById('tour-btn').addEventListener('click', () => walkthrough.start());
 
@@ -1609,6 +1612,24 @@ function getLabelDots() {
   return { w: Math.max(1, w), h: Math.max(1, h) };
 }
 
+function refitCanvas() {
+  if (!isAtFit) return;
+  updateCanvasInsets();
+  renderCanvasPreview();
+}
+
+function updateCanvasInsets() {
+  if (!previewContainer?.clientWidth) return;
+  canvasInsets = workspace.getCanvasInsets(previewContainer.getBoundingClientRect());
+}
+
+function getCanvasCenterOffset() {
+  return {
+    x: (canvasInsets.left - canvasInsets.right) / 2,
+    y: (canvasInsets.top - canvasInsets.bottom) / 2,
+  };
+}
+
 function computeFitZoom() {
   if (!previewContainer) return 1;
   // Bail if the container hasn't been laid out yet — the ResizeObserver
@@ -1618,8 +1639,8 @@ function computeFitZoom() {
   // Reserve breathing room so the label doesn't touch the edge and the
   // floating zoom pill doesn't overlap it.
   const padding = 48;
-  const availW = Math.max(1, previewContainer.clientWidth - padding);
-  const availH = Math.max(1, previewContainer.clientHeight - padding);
+  const availW = Math.max(1, previewContainer.clientWidth - canvasInsets.left - canvasInsets.right - padding);
+  const availH = Math.max(1, previewContainer.clientHeight - canvasInsets.top - canvasInsets.bottom - padding);
   // At 90°/270° the label occupies its transpose on screen, so fit against the
   // swapped dimensions — #preview-container clips its children.
   const rotated = isViewRotationSwapped();
@@ -1637,12 +1658,13 @@ function applyViewport() {
   // rotation. Since the footprint is the transpose of the stage box, the
   // rotated stage fills the viewport exactly and both share a centre.
   const rotated = isViewRotationSwapped();
+  const offset = getCanvasCenterOffset();
   setStyleIfChanged(previewViewport, 'width', `${rotated ? pxH : pxW}px`);
   setStyleIfChanged(previewViewport, 'height', `${rotated ? pxW : pxH}px`);
   setStyleIfChanged(
     previewViewport,
     'transform',
-    `translate(-50%, -50%) translate(${Math.round(panX)}px, ${Math.round(panY)}px)`
+    `translate(-50%, -50%) translate(${Math.round(offset.x + panX)}px, ${Math.round(offset.y + panY)}px)`
   );
 
   if (previewStage) {
@@ -1693,15 +1715,18 @@ function setZoomAt(newZoom, anchorClientX, anchorClientY, { fromUser = true } = 
   if (Math.abs(next - zoom) < 1e-6 && fromUser) return;
 
   const rect = previewContainer.getBoundingClientRect();
-  // Default anchor: center of preview container.
-  const ax = (anchorClientX ?? (rect.left + rect.width / 2)) - rect.left;
-  const ay = (anchorClientY ?? (rect.top + rect.height / 2)) - rect.top;
+  const offset = getCanvasCenterOffset();
+  const centerX = rect.width / 2 + offset.x;
+  const centerY = rect.height / 2 + offset.y;
+  // Default anchor: center of the unobstructed area.
+  const ax = (anchorClientX ?? (rect.left + centerX)) - rect.left;
+  const ay = (anchorClientY ?? (rect.top + centerY)) - rect.top;
 
   // Convert anchor to the offset relative to the viewport's centered origin.
-  // viewport.transform = translate(-50%, -50%) translate(pan); so the
-  // viewport center is at (containerCenter + pan).
-  const cx = rect.width / 2 + panX;
-  const cy = rect.height / 2 + panY;
+  // viewport.transform = translate(-50%, -50%) translate(offset + pan); so
+  // the viewport center is at (unobstructed center + pan).
+  const cx = centerX + panX;
+  const cy = centerY + panY;
   const dx = ax - cx;
   const dy = ay - cy;
 
@@ -1720,10 +1745,9 @@ function setZoomAt(newZoom, anchorClientX, anchorClientY, { fromUser = true } = 
 function setZoomPreset(preset, { fromUser = true } = {}) {
   if (preset === 'fit') {
     isAtFit = true;
-    zoom = computeFitZoom() || 1;
     panX = 0;
     panY = 0;
-    renderCanvasPreview();
+    refitCanvas();
     return;
   }
   const z = Number(preset);
@@ -1899,7 +1923,7 @@ function wireViewportListeners() {
   // Re-fit on container resize while at Fit; otherwise hold the zoom.
   if (typeof ResizeObserver !== 'undefined') {
     viewportResizeObserver = new ResizeObserver(() => {
-      if (isAtFit) renderCanvasPreview();
+      if (isAtFit) refitCanvas();
       else applyViewport();
     });
     viewportResizeObserver.observe(previewContainer);
@@ -4081,6 +4105,7 @@ function importTemplate(template, { historyLabel = "Imported template", historyK
   isAtFit = true;
   panX = 0;
   panY = 0;
+  updateCanvasInsets();
   viewRotation = 0;
   updateViewRotationLabel();
 

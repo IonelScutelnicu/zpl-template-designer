@@ -674,8 +674,8 @@ test.describe('ZPL Output - Generation and Validation', () => {
             // A Text element is present, so changing density now prompts to rescale.
             // Keep elements as-is — this test only asserts ^PW tracks the new density.
             await page.locator('#density-rescale-keep-btn').click();
-            const zpl = await zplOutput.getZPLCode();
-            expect(zpl).toContain('^PW1196');
+            // Applied on the dialog's close event, which fires after the click.
+            await expect.poll(() => zplOutput.getZPLCode()).toContain('^PW1196');
         });
 
         test('should include slew speed in ^PR when changed', async ({ page }) => {
