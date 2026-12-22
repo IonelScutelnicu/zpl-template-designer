@@ -1033,6 +1033,7 @@
     @media (max-width: 767px) {
       #view-editor {
         --opacity-row: 0px;
+        --sheet-h: max(25vh, min(180px, 28vh));
       }
 
       /* The Overlay opacity slider drops to a second row inside the pill. */
@@ -1080,12 +1081,14 @@
       #zoom-controls {
         top: calc(var(--hdr, 64px) + 118px + var(--opacity-row));
         bottom: auto;
-        z-index: 36;
+        z-index: 37;
       }
 
-      #view-editor #elements-card,
-      #view-editor #settings-card {
-        z-index: 38;
+      /* Opening upwards would put the menu behind the header. */
+      #zoom-presets-menu {
+        top: 100%;
+        bottom: auto;
+        margin-top: 0.5rem;
       }
 
       #view-editor #properties-card,
@@ -1094,7 +1097,12 @@
         width: auto;
         top: auto;
         bottom: calc(84px + var(--embed-bar-h));
-        max-height: max(25vh, 180px);
+        max-height: var(--sheet-h);
+      }
+
+      /* Same height empty or not, so selecting doesn't shift the label. */
+      #view-editor #properties-card:not(.fs-collapsed) {
+        min-height: var(--sheet-h);
       }
 
       #view-editor #zpl-card {
@@ -1112,25 +1120,43 @@
       }
     }
 
+    /* Below 1024px the rail panels open over the canvas (COMPACT in
+       WorkspaceController), so they also go over the ZPL strip. */
+    @media (max-width: 1023px) {
+      #view-editor #elements-card,
+      #view-editor #settings-card {
+        z-index: 38;
+      }
+    }
+
     /* Short viewports (landscape phones, shallow embeds): stacking the zoom
-       controls and warnings chip under Properties would leave it no height, so
-       they move beside it and Properties runs down to the ZPL strip. */
-    @media (max-height: 640px) and (min-width: 600px) {
+       controls and warnings chip under Properties would leave it no height. The
+       zoom controls join the ZPL strip's row, the chip moves beside Properties,
+       and Properties runs down to that row. */
+    @media (max-height: 640px) and (min-width: 600px),
+    (max-height: 480px) and (min-width: 480px) {
       #view-editor {
         --props-w: 320px;
+        --toolbar-top: 12px;
+        --sheet-h: 0px;
+        --row-bottom: calc(16px + var(--embed-bar-h));
+      }
+
+      #view-editor #preview-card>.border-b {
+        top: var(--toolbar-top);
       }
 
       #view-editor #properties-card,
       #view-editor:has(#warnings-panel:not(.hidden)) #properties-card {
         left: auto;
         width: var(--props-w);
-        top: calc(var(--hdr, 64px) + 72px);
+        top: calc(var(--hdr, 64px) + var(--toolbar-top) + 60px);
         bottom: auto;
-        max-height: calc(100vh - var(--hdr, 64px) - 156px - var(--embed-bar-h));
+        max-height: calc(100vh - var(--hdr, 64px) - var(--toolbar-top) - 128px - var(--row-bottom));
       }
 
       #view-editor #fs-icon-rail {
-        bottom: calc(16px + var(--embed-bar-h));
+        max-height: calc(100vh - var(--hdr, 64px) - 32px - var(--embed-bar-h));
         gap: 2px;
         overflow-y: auto;
       }
@@ -1139,23 +1165,51 @@
         flex-shrink: 0;
       }
 
-      #zoom-controls,
-      #view-editor #warnings-panel {
-        top: auto;
-        right: calc(var(--props-w) + 32px);
-        z-index: 36;
+      #view-editor #zpl-card {
+        bottom: var(--row-bottom);
       }
 
       #zoom-controls {
-        bottom: calc(80px + var(--embed-bar-h));
+        top: auto;
+        bottom: calc(var(--row-bottom) + 10px);
+      }
+
+      #zoom-presets-menu {
+        top: auto;
+        bottom: 100%;
       }
 
       #view-editor #warnings-panel {
-        bottom: calc(130px + var(--embed-bar-h));
+        top: auto;
+        right: calc(var(--props-w) + 32px);
+        bottom: calc(var(--row-bottom) + 68px);
       }
     }
 
-    @media (max-height: 640px) and (min-width: 600px) and (max-width: 767px) {
+    @media (max-height: 640px) and (min-width: 1100px) {
+      #zoom-controls {
+        right: 152px;
+      }
+    }
+
+    @media (max-height: 640px) and (min-width: 600px) and (max-width: 1099px),
+    (max-height: 480px) and (min-width: 480px) and (max-width: 1099px) {
+      #shortcuts-btn {
+        display: none;
+      }
+    }
+
+    @media (max-height: 640px) and (min-width: 600px) and (max-width: 1023px),
+    (max-height: 480px) and (min-width: 480px) and (max-width: 1023px) {
+      #view-editor #zpl-card {
+        left: 64px;
+        width: min(720px, calc(100vw - 264px));
+        transform: none;
+      }
+    }
+
+    @media (max-height: 640px) and (min-width: 600px) and (max-width: 767px),
+    (max-height: 480px) and (min-width: 480px) and (max-width: 767px) {
       #view-editor {
         --props-w: 260px;
       }
@@ -1167,11 +1221,29 @@
       #view-editor #header-controls {
         grid-column: 2;
       }
+    }
 
-      #view-editor #zpl-card {
-        left: 64px;
-        width: calc(100vw - 80px);
-        transform: none;
+    /* Smallest landscape phones: labels give way to their icons. */
+    @media (max-height: 480px) and (min-width: 480px) and (max-width: 599px) {
+      #view-editor {
+        --props-w: 230px;
+      }
+
+      #view-editor #history-toggle-btn .btn-label,
+      #view-editor #zpl-card>div:first-child>div:first-child {
+        display: none;
+      }
+    }
+
+    @media (max-height: 360px) and (min-width: 480px) {
+      #view-editor {
+        --toolbar-top: 4px;
+        --row-bottom: calc(4px + var(--embed-bar-h));
+      }
+
+      #view-editor #properties-card>div:first-child {
+        padding: 4px 10px;
+        white-space: nowrap;
       }
     }
   </style>

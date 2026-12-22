@@ -473,7 +473,7 @@ export function initApp() {
   };
 
   // Initialize workspace controller (floating panels + icon rail)
-  workspace = new WorkspaceController({ onLayoutChange: refitCanvas });
+  workspace = new WorkspaceController({ onLayoutChange: onPanelLayoutChange });
   workspace.init();
 
   // Initialize canvas renderer
@@ -1063,6 +1063,7 @@ export function initApp() {
       warningsPanel.classList.add('hidden');
       warningsPanel.classList.remove('warnings-collapsed');
     }
+    onPanelLayoutChange();
     updateElementsList();
   });
 
@@ -1613,14 +1614,21 @@ function getLabelDots() {
 }
 
 function refitCanvas() {
-  if (!isAtFit) return;
   updateCanvasInsets();
   renderCanvasPreview();
 }
 
+// A panel opened, closed or changed size: repaint only if that moves the label.
+function onPanelLayoutChange() {
+  if (isAtFit && updateCanvasInsets()) renderCanvasPreview();
+}
+
+// Returns whether the insets changed.
 function updateCanvasInsets() {
-  if (!previewContainer?.clientWidth) return;
+  if (!previewContainer?.clientWidth) return false;
+  const previous = canvasInsets;
   canvasInsets = workspace.getCanvasInsets(previewContainer.getBoundingClientRect());
+  return Object.keys(canvasInsets).some((edge) => canvasInsets[edge] !== previous[edge]);
 }
 
 function getCanvasCenterOffset() {
@@ -1636,11 +1644,11 @@ function computeFitZoom() {
   // re-fits the moment it becomes measurable.
   if (!previewContainer.clientWidth || !previewContainer.clientHeight) return 1;
   const { w, h } = getLabelDots();
-  // Reserve breathing room so the label doesn't touch the edge and the
-  // floating zoom pill doesn't overlap it.
-  const padding = 48;
-  const availW = Math.max(1, previewContainer.clientWidth - canvasInsets.left - canvasInsets.right - padding);
-  const availH = Math.max(1, previewContainer.clientHeight - canvasInsets.top - canvasInsets.bottom - padding);
+  // Reserve breathing room so the label doesn't touch the edge, less of it
+  // where space is scarce.
+  const usable = (size) => Math.max(1, size - Math.min(48, size * 0.2));
+  const availW = usable(previewContainer.clientWidth - canvasInsets.left - canvasInsets.right);
+  const availH = usable(previewContainer.clientHeight - canvasInsets.top - canvasInsets.bottom);
   // At 90°/270° the label occupies its transpose on screen, so fit against the
   // swapped dimensions — #preview-container clips its children.
   const rotated = isViewRotationSwapped();
@@ -1927,6 +1935,9 @@ function wireViewportListeners() {
       else applyViewport();
     });
     viewportResizeObserver.observe(previewContainer);
+    // The toolbar floats, so its height changing (the Overlay slider's own row
+    // on phones) doesn't resize the container.
+    new ResizeObserver(onPanelLayoutChange).observe(document.querySelector('#preview-card > .border-b'));
   }
 }
 
