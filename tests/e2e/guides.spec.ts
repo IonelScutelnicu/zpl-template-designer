@@ -26,20 +26,9 @@ test.describe('Smart Guides', () => {
         await canvas.waitForReady();
     }
 
-    async function getCSSScale(page: import('@playwright/test').Page): Promise<number> {
-        return await page.evaluate(() => {
-            const canvasElement = document.getElementById('label-canvas') as HTMLCanvasElement | null;
-            if (!canvasElement || !canvasElement.width) return 1;
-            return canvasElement.getBoundingClientRect().width / canvasElement.width;
-        });
-    }
-
     async function movePointerToLabel(page: import('@playwright/test').Page, labelX: number, labelY: number): Promise<void> {
-        const box = await canvas.getBoundingBox();
-        if (!box) throw new Error('Canvas not found');
-
-        const cssScale = await getCSSScale(page);
-        await page.mouse.move(box.x + labelX * cssScale, box.y + labelY * cssScale, { steps: 10 });
+        const { x, y } = await canvas.labelToClient(labelX, labelY);
+        await page.mouse.move(x, y, { steps: 10 });
     }
 
     async function beginPointerDrag(page: import('@playwright/test').Page, labelX: number, labelY: number): Promise<void> {
@@ -69,14 +58,16 @@ test.describe('Smart Guides', () => {
         await canvas.waitForReady();
     }
 
-    test('does not show drag guides unless Control is held', async ({ page }) => {
+    test('dragging without Control leaves the box unsnapped and hides guides', async ({ page }) => {
         await setupTwoBoxes(page);
 
         await beginPointerDrag(page, 80, 80);
-        await movePointerToLabel(page, 240, 80);
+        await movePointerToLabel(page, 237, 83);
 
         await expect.poll(() => getGuideCount(page)).toBe(0);
         await endPointerDrag(page);
+        await expect(page.locator('#prop-x')).toHaveValue('217');
+        await expect(page.locator('#prop-y')).toHaveValue('63');
     });
 
     test('shows drag guides while Control is held and clears them on release', async ({ page }) => {
@@ -105,6 +96,54 @@ test.describe('Smart Guides', () => {
         await page.keyboard.up('Meta');
         await expect.poll(() => getGuideCount(page)).toBe(0);
         await endPointerDrag(page);
+    });
+
+    for (const { targetX, targetY, expectedX, expectedY, name } of [
+        { targetX: 217, targetY: 63, expectedX: 220, expectedY: 60, name: 'another element' },
+        { targetX: 3, targetY: 3, expectedX: 0, expectedY: 0, name: 'label edges' },
+        { targetX: 347, targetY: 178, expectedX: 350, expectedY: 175, name: 'label center' },
+    ]) {
+        test(`Ctrl-drag snaps to ${name} and commits the snapped position to ZPL`, async ({ page }) => {
+            await setupTwoBoxes(page);
+            await beginPointerDrag(page, 80, 80);
+            await page.keyboard.down('Control');
+            await movePointerToLabel(page, targetX + 20, targetY + 20);
+            await endPointerDrag(page);
+            await page.keyboard.up('Control');
+            await expect(page.locator('#prop-x')).toHaveValue(String(expectedX));
+            await expect(page.locator('#prop-y')).toHaveValue(String(expectedY));
+            const zpl = await page.locator('#zpl-output-raw').inputValue();
+            expect(zpl.match(/\^FO\d+,\d+/)?.[0]).toBe(`^FO${expectedX},${expectedY}`);
+        });
+    }
+
+    test('Ctrl-drag outside the five-dot tolerance leaves the box at the pointer', async ({ page }) => {
+        await setupTwoBoxes(page);
+        await beginPointerDrag(page, 80, 80);
+        await page.keyboard.down('Control');
+        await movePointerToLabel(page, 232, 88);
+        await endPointerDrag(page);
+        await page.keyboard.up('Control');
+        expect(Math.abs(Number(await propertiesPanel.getProperty('prop-x')) - 212)).toBeLessThanOrEqual(1);
+        expect(Math.abs(Number(await propertiesPanel.getProperty('prop-y')) - 68)).toBeLessThanOrEqual(1);
+    });
+
+    test('Ctrl-resize snaps the moving edge to a nearby box', async ({ page }) => {
+        await setupTwoBoxes(page);
+        await beginPointerDrag(page, 160, 85);
+        await page.keyboard.down('Control');
+        await movePointerToLabel(page, 217, 85);
+        await expect.poll(() => page.evaluate(() =>
+            (window as any).canvasRenderer.smartGuides.some((guide: { axis: string; position: number }) =>
+                guide.axis === 'x' && guide.position === 220))).toBe(true);
+        await endPointerDrag(page);
+        await page.keyboard.up('Control');
+        const { x, width } = await canvas.getElementGeometry();
+        expect(x).toBe(60);
+        expect([217, 220]).toContain(x + width);
+        expect(await page.locator('#zpl-output-raw').inputValue()).toContain(`^FO60,60^GB${width},50,`);
+        test.fail(true, 'Ctrl-resize draws the guide but leaves the edge at the pointer.');
+        expect(x + width).toBe(220);
     });
 
     test('shows resize guides while Control is held', async ({ page }) => {

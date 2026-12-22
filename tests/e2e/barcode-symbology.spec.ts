@@ -47,6 +47,57 @@ test.describe('Barcode symbology', () => {
         zplOutput = new ZPLOutput(page);
     });
 
+    test('visible barcode picker focuses the current option and dismisses without changing it', async ({ page }) => {
+        await elementsPanel.addBarcodeElement();
+        const trigger = page.locator('#symbology-trigger');
+        const menu = page.locator('#symbology-menu');
+        await trigger.click();
+        await expect(menu.locator('[data-symbology="CODE128"]')).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeHidden();
+        await trigger.click();
+        await page.locator('#elements-card h2:visible').first().click();
+        await expect(menu).toBeHidden();
+        await zplOutput.verifyZPLContains('^BCN');
+        await trigger.click();
+        await menu.locator('[data-symbology="CODE39"]').click();
+        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+        await zplOutput.verifyZPLContains('^B3N');
+    });
+
+    const settings: { symbol: string; fields: Record<string, string>; command: string }[] = [
+        { symbol: 'DATAMATRIX', fields: { 'module-size': '3', 'dm-columns': '24', 'dm-rows': '24' }, command: '^BXN,3,200,24,24' },
+        { symbol: 'PDF417', fields: { 'module-width': '3', 'row-height': '8', 'security-level': '4', columns: '6' }, command: '^BY3^B7N,8,4,6' },
+        { symbol: 'MICROPDF417', fields: { 'micropdf-mode': '12' }, command: '^BFN,4,12' },
+        { symbol: 'CODE49', fields: { 'code49-mode': '2' }, command: '^B4N,4,N,2' },
+        { symbol: 'CODABLOCK', fields: { 'codablock-mode': 'A' }, command: '^BBN,4,N,,,A' },
+        { symbol: 'MAXICODE', fields: { 'maxicode-mode': '5' }, command: '^BD5,1,1' },
+        { symbol: 'GS1DATABAR', fields: { 'databar-type': 'stacked', 'row-height': '50' }, command: '^BRN,3,5,2,50' },
+        { symbol: 'AZTEC', fields: { 'aztec-error-control': '45' }, command: '^B0N,5,N,45' },
+        { symbol: 'AZTEC', fields: { 'aztec-size-mode': 'compact', 'aztec-layers': '2' }, command: '^B0N,5,N,102' },
+        { symbol: 'TLC39', fields: {
+            'tlc39-code39-width': '3', 'tlc39-ratio': '2', 'tlc39-code39-height': '50',
+            'tlc39-micropdf-width': '4', 'tlc39-micropdf-row-height': '5',
+        }, command: '^BTN,3,2,50,4,5' },
+    ];
+
+    for (const { symbol, fields, command } of settings) {
+        test(`visible picker and ${symbol} settings emit ${command}`, async ({ page }) => {
+            await elementsPanel.addQRCodeElement();
+            await page.locator('#symbology-trigger').click();
+            await page.locator(`#symbology-menu [data-symbology="${symbol}"]`).click();
+            await expect(page.locator('#symbology-menu')).toBeHidden();
+            for (const [field, value] of Object.entries(fields)) {
+                await propertiesPanel.setProperty('prop-' + field, value);
+            }
+            await zplOutput.verifyZPLContains(command + '^FD');
+            await elementsPanel.selectElementByIndex(0);
+            for (const [field, value] of Object.entries(fields)) {
+                await propertiesPanel.verifyPropertyValue('prop-' + field, value);
+            }
+        });
+    }
+
     // ============== ZPL OUTPUT PER SYMBOLOGY ==============
     test.describe('emits the correct ZPL command', () => {
         for (const { symbology, command } of ONE_D) {

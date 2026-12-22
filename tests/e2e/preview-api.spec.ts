@@ -1,4 +1,6 @@
+import type { Route } from '@playwright/test';
 import { test, expect } from '../fixtures';
+import { findContentBounds } from '../fixtures/image-comparison';
 import { ElementsPanel, PreviewPanel, Canvas, openTab } from '../page-objects';
 
 const LABELARY_URL = '**/api.labelary.com/**';
@@ -236,6 +238,23 @@ test.describe('Preview - Canvas and API Preview Modes', () => {
             expect(topElementId).toBe('label-canvas');
         });
 
+        test('overlay opacity follows the slider and survives switching to full preview', async ({ page }) => {
+            await page.route(LABELARY_URL, route => route.fulfill({ contentType: 'image/png', body: createMinimalPNG() }));
+            await elementsPanel.addBoxElement();
+            await previewPanel.switchToOverlayMode();
+            const slider = page.locator('#overlay-opacity-slider');
+            await slider.fill('65');
+            await expect(page.locator('#overlay-opacity-value')).toHaveText('65%');
+            await expect(previewPanel.previewImage).toBeVisible();
+            await expect(previewPanel.previewImage).toHaveCSS('opacity', '0.65');
+            await previewPanel.switchToAPIMode();
+            await expect(slider).toBeHidden();
+            await expect(previewPanel.previewImage).toHaveCSS('opacity', '1');
+            await previewPanel.switchToOverlayMode();
+            await expect(slider).toHaveValue('65');
+            await expect(previewPanel.previewImage).toHaveCSS('opacity', '0.65');
+        });
+
         test('should dim the Labelary preview image in overlay mode', async ({ page }) => {
             await page.route(LABELARY_URL, route => {
                 route.fulfill({
@@ -321,103 +340,87 @@ test.describe('Preview - Canvas and API Preview Modes', () => {
 
     // ============== PREVIEW PARITY (CRITICAL) ==============
     test.describe('Preview Parity - Canvas vs API', () => {
-        test('should render similar output between canvas and API for Text element', async () => {
-            await elementsPanel.addTextElement();
-            await elementsPanel.selectElementByIndex(0);
+        async function comparePrintedBounds() {
+            const edited = findContentBounds(await canvas.takeFullResolutionScreenshot());
+            await previewPanel.switchToAPIMode();
+            await previewPanel.waitForAPIPreviewLoaded();
+            const preview = findContentBounds(await previewPanel.getAPIPreviewFullResolution());
+            expect(edited.width).toBeGreaterThan(0);
+            expect(preview.width).toBeGreaterThan(0);
+            // Allow a few dots for font substitution and barcode interpretation text.
+            for (const edge of ['left', 'top', 'right', 'bottom'] as const) {
+                expect(Math.abs(edited[edge] - preview[edge]), edge).toBeLessThanOrEqual(4);
+            }
+        }
 
-            const page = previewPanel.page;
+        test('text occupies the same area on the canvas and preview', async ({ page }) => {
+            await elementsPanel.addTextElement();
             await page.locator('#prop-content').fill('Parity Test');
-            await page.locator('#prop-content').dispatchEvent('change');
-            // Inherits the label default (bitmap Font A): the size control is a dropdown.
             await page.locator('#prop-font-size').selectOption('36');
-            await page.locator('#prop-font-size').dispatchEvent('change');
-
-            // Get canvas screenshot
-            await canvas.waitForReady();
-            const canvasImage = await canvas.takeScreenshot();
-
-            // Get API preview
-            await previewPanel.switchToAPIMode();
-            await previewPanel.waitForAPIPreviewLoaded();
-            const apiImage = await previewPanel.previewImage.screenshot();
-
-            // Both should have content (non-empty)
-            expect(canvasImage.length).toBeGreaterThan(100);
-            expect(apiImage.length).toBeGreaterThan(100);
-
-            // Note: Actual pixel comparison would require pixelmatch
-            // This test verifies both previews render successfully
+            await comparePrintedBounds();
         });
 
-        test('should render similar output between canvas and API for Barcode element', async () => {
-            // Increase timeout for this test due to Labelary API
-            test.setTimeout(90000);
-
+        test('barcode occupies the same area on the canvas and preview', async () => {
             await elementsPanel.addBarcodeElement();
-
-            await canvas.waitForReady();
-            const canvasImage = await canvas.takeScreenshot();
-
-            await previewPanel.switchToAPIMode();
-            await previewPanel.waitForAPIPreviewLoaded();
-            const apiImage = await previewPanel.previewImage.screenshot();
-
-            expect(canvasImage.length).toBeGreaterThan(100);
-            expect(apiImage.length).toBeGreaterThan(100);
+            await comparePrintedBounds();
         });
 
-        test('should render similar output between canvas and API for Box element', async () => {
+        test('box occupies the same area on the canvas and preview', async () => {
             await elementsPanel.addBoxElement();
-
-            await canvas.waitForReady();
-            const canvasImage = await canvas.takeScreenshot();
-
-            await previewPanel.switchToAPIMode();
-            await previewPanel.waitForAPIPreviewLoaded();
-            const apiImage = await previewPanel.previewImage.screenshot();
-
-            expect(canvasImage.length).toBeGreaterThan(100);
-            expect(apiImage.length).toBeGreaterThan(100);
+            await comparePrintedBounds();
         });
 
-        test('should render similar output for multiple elements', async () => {
+        test('multiple elements occupy the same area on the canvas and preview', async () => {
             await elementsPanel.addTextElement();
             await elementsPanel.addBarcodeElement();
             await elementsPanel.addBoxElement();
-
-            await canvas.waitForReady();
-            const canvasImage = await canvas.takeScreenshot();
-
-            await previewPanel.switchToAPIMode();
-            await previewPanel.waitForAPIPreviewLoaded();
-            const apiImage = await previewPanel.previewImage.screenshot();
-
-            expect(canvasImage.length).toBeGreaterThan(100);
-            expect(apiImage.length).toBeGreaterThan(100);
+            await comparePrintedBounds();
         });
     });
 
-    // ============== ERROR HANDLING ==============
-    test.describe('Error Handling', () => {
-        test('should handle API error gracefully', async ({ page }) => {
-            // This test would require mocking the API to simulate errors
-            // For now, verify the error element exists
-            const errorElement = previewPanel.previewError;
-            expect(errorElement).toBeDefined();
-        });
-
-        test('should show loading state while fetching API preview', async () => {
+    for (const { mode, status } of [{ mode: 'Preview', status: 500 }, { mode: 'Overlay', status: 200 }]) {
+        test(`a delayed HTTP ${status} cannot overwrite the latest ${mode} image or warnings`, async ({ page }) => {
+            const response = (warning: string) => ({
+                contentType: 'image/png',
+                headers: {
+                    'Access-Control-Expose-Headers': 'X-Warnings',
+                    'X-Warnings': '0|3|^XA|1|' + warning,
+                },
+                body: createMinimalPNG(),
+            });
+            let first!: Route;
+            await page.route(LABELARY_URL, route => {
+                if (route.request().postData()?.includes('First label')) {
+                    first = route;
+                    return;
+                }
+                return route.fulfill(response('Latest warning'));
+            });
             await elementsPanel.addTextElement();
+            const content = page.locator('#prop-content');
+            await content.fill('First label');
+            if (mode === 'Overlay') await previewPanel.switchToOverlayMode();
+            else await previewPanel.switchToAPIMode();
+            await expect.poll(() => Boolean(first)).toBe(true);
+            const indicator = page.locator('#preview-rendering-island');
+            await expect(indicator).toBeVisible();
+            await expect(previewPanel.refreshIcon).toHaveClass(/animate-spin/);
 
-            // Switching to Preview mode kicks off an immediate render.
-            await previewPanel.switchToAPIMode();
-
-            // The spinner indicator is present in the DOM (shown while fetching).
-            await expect(previewPanel.refreshIcon).toBeAttached();
-
-            await previewPanel.waitForAPIPreviewLoaded();
+            await content.fill('Updated label');
+            const warnings = page.locator('#warnings-list');
+            await expect(warnings).toContainText('Latest warning');
+            await expect(previewPanel.previewImage).toBeVisible();
+            const latest = await previewPanel.getAPIPreviewSrc();
+            await first.fulfill(status === 500 ? { status, body: 'Old error' } : response('Old warning'));
+            await expect(indicator).toBeHidden();
+            await expect(previewPanel.refreshIcon).not.toHaveClass(/animate-spin/);
+            await expect(previewPanel.previewError).toBeHidden();
+            await expect(previewPanel.previewImage).toBeVisible();
+            expect(await previewPanel.getAPIPreviewSrc()).toBe(latest);
+            await expect(warnings).toContainText('Latest warning');
+            await expect(warnings).not.toContainText('Old warning');
         });
-    });
+    }
 
     // ============== AUTO-REFRESH + CACHE ==============
     test.describe('Auto-refresh and cache', () => {

@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PreviewPanel } from '../page-objects';
+import { ElementsPanel, PreviewPanel, ZPLOutput } from '../page-objects';
 
 const LABELARY_URL = '**/api.labelary.com/**';
 
@@ -11,6 +11,34 @@ test.describe('ZPL Warnings - Element Lifecycle', () => {
         await page.goto('/');
         elementsPanel = new ElementsPanel(page);
         previewPanel = new PreviewPanel(page);
+    });
+
+    test('warning clicks select the correct fields after a stored graphic preamble', async ({ page }) => {
+        await new ZPLOutput(page).openZplFromContent('~DGR:ICON.GRF,8,1,FFFFFFFFFFFFFFFF\n' +
+            '^XA^FO5,5^XGR:ICON.GRF,1,1^FS^FO20,20^A0N,30,30^FDLot^FS^FO120,80^GB80,40,2^FS^XZ');
+        await page.route(LABELARY_URL, route => {
+            const data = route.request().postDataBuffer()!;
+            const text = data.indexOf('^FO20,20');
+            const box = data.indexOf('^FO120,80');
+            return route.fulfill({
+                contentType: 'image/png',
+                headers: {
+                    'Access-Control-Expose-Headers': 'X-Warnings',
+                    'X-Warnings': text + '|3|^FO|1|Check text|' + box + '|3|^FO|1|Check box',
+                },
+                body: createMinimalPNG(),
+            });
+        });
+        const request = page.waitForRequest(LABELARY_URL);
+        await previewPanel.switchToOverlayMode();
+        expect((await request).postData()).toContain('~DGR:ICON.GRF');
+        await expect(page.locator('#warnings-count')).toHaveText('2');
+        await page.locator('#warnings-panel').getByText('ZPL Warnings').click();
+        await page.locator('#warnings-list').getByText('Check text').click();
+        await expect(page.locator('#prop-content')).toHaveValue('Lot');
+        await page.locator('#warnings-list').getByText('Check box').click();
+        await expect(page.locator('#prop-x')).toHaveValue('120');
+        await expect(page.locator('#prop-width')).toHaveValue('80');
     });
 
     test('should hide warnings panel when the associated element is deleted', async ({ page }) => {

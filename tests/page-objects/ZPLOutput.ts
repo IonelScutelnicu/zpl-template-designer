@@ -155,33 +155,16 @@ export class ZPLOutput {
     async importTemplateFromJSON(jsonContent: string): Promise<void> {
         await this.openMoreActions();
 
-        // If elements are already on canvas the ConfirmModal appears before
-        // the file chooser.  Dismiss it first, then race the file-chooser
-        // listener with the click that opens the dialog.
-        const confirmModal = this.page.locator('#confirm-modal');
+        // Empty labels open the chooser immediately. Populated labels prompt first.
+        const chooser = this.page.waitForEvent('filechooser');
         await this.importBtn.click();
-
-        const isConfirmVisible = await confirmModal.isVisible().catch(() => false);
-        if (isConfirmVisible) {
-            // Replace click triggers importFile.click() synchronously — race to
-            // avoid a deadlock where the dialog opens before we start listening.
-            const [fileChooser] = await Promise.all([
-                this.page.waitForEvent('filechooser'),
-                this.page.locator('#confirm-ok-btn').click(),
-            ]);
-            const buffer = Buffer.from(jsonContent);
-            await fileChooser.setFiles({ name: 'template.json', mimeType: 'application/json', buffer });
-            return;
+        if (await this.page.locator('#confirm-modal').isVisible()) {
+            await this.page.locator('#confirm-ok-btn').click();
         }
-
-        // Empty canvas: file chooser opens directly from importBtn click.
-        // We already clicked importBtn above, so just wait for the dialog.
-        const fileChooser = await this.page.waitForEvent('filechooser');
-        const buffer = Buffer.from(jsonContent);
-        await fileChooser.setFiles({
+        await (await chooser).setFiles({
             name: 'template.json',
             mimeType: 'application/json',
-            buffer: buffer
+            buffer: Buffer.from(jsonContent),
         });
     }
 

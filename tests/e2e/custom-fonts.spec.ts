@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test, expect } from '../fixtures';
 import { ElementsPanel, PreviewPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
@@ -389,6 +390,43 @@ test.describe('Custom fonts', () => {
     expect(output).toContain('^CFA,');
     expect(output).toContain('^AAN,');
     expect(output).not.toContain('^CWK');
+  });
+
+  test('downloads the uploaded font as a separate printer install file', async ({ page }) => {
+    await page.goto('/');
+    await openTab(page, 'font');
+    const chooser = page.waitForEvent('filechooser');
+    await page.locator('#upload-custom-font-btn').click();
+    const fontPath = path.resolve('src/fonts/OCRA.ttf');
+    await (await chooser).setFiles(fontPath);
+    const pending = page.waitForEvent('download');
+    await page.locator('.export-custom-font').click();
+    const file = await pending;
+    expect(file.suggestedFilename()).toBe('ocra-install.zpl');
+    const bytes = await readFile(fontPath);
+    const contents = await readFile(await file.path(), 'utf8');
+    expect(contents.trim()).toBe(`~DYE:OCRA,A,T,${bytes.length},,${bytes.toString('hex').toUpperCase()}`);
+    await expect(page.locator('#zpl-output-raw')).not.toHaveValue(/~DY/);
+  });
+
+  test('rejects empty, corrupt and oversized font uploads without registering a font', async ({ page }) => {
+    await page.goto('/');
+    await openTab(page, 'font');
+    const upload = page.locator('#custom-font-upload');
+    const error = page.locator('#custom-font-error');
+    for (const [size, message] of [
+      [0, 'between 1 byte and 10 MB'],
+      [32, 'not a valid TrueType font'],
+      [10 * 1024 * 1024 + 1, 'between 1 byte and 10 MB'],
+    ] as const) {
+      await upload.setInputFiles({ name: 'invalid.ttf', mimeType: 'font/ttf', buffer: Buffer.alloc(size) });
+      await expect(error).toBeVisible();
+      await expect(error).toContainText(message);
+      await expect(page.locator('#custom-fonts-list .custom-font-file')).toHaveCount(0);
+    }
+    await upload.setInputFiles(path.resolve('src/fonts/OCRA.ttf'));
+    await expect(error).toBeHidden();
+    await expect(page.locator('#custom-fonts-list')).toContainText('Ready');
   });
 
   test('takes a font over the Labelary limit as canvas-only', async ({ page }) => {

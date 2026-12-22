@@ -185,6 +185,118 @@ test.describe('Editor workspace', () => {
         });
     });
 
+    test('theme and collapsed properties persist per element type after reload', async ({ page }) => {
+        await page.locator('#theme-toggle-btn').click();
+        await elementsPanel.addTextElement();
+        await page.locator('[data-section-title="Appearance"] summary').click();
+        await expect(page.locator('[data-reverse="Y"]')).toBeHidden();
+        await elementsPanel.addBoxElement();
+        await expect(page.locator('[data-reverse="Y"]')).toBeVisible();
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('data-view-ready', 'editor');
+        await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+        await expect(page.locator('#theme-toggle-btn')).toHaveAttribute('data-tooltip', 'Switch to light mode');
+        await elementsPanel.addTextElement();
+        await expect(page.locator('[data-section-title="Appearance"]')).toHaveJSProperty('open', false);
+        await page.locator('[data-section-title="Appearance"] summary').click();
+        await expect(page.locator('[data-reverse="Y"]')).toBeVisible();
+        await page.locator('#theme-toggle-btn').click();
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('data-view-ready', 'editor');
+        await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+    });
+
+    test('zoom shortcuts, zoom-out and Fit restore the original canvas', async ({ page }) => {
+        const zoom = page.locator('#zoom-level-label');
+        const fit = await canvas.getBoundingBox();
+        await page.keyboard.press('Control+-');
+        await expect(zoom).toHaveText('75%');
+        await page.keyboard.press('Control+1');
+        await expect(zoom).toHaveText('100%');
+        await page.keyboard.press('Control+=');
+        await expect(zoom).toHaveText('150%');
+        await page.locator('#zoom-out-btn').click();
+        await expect(zoom).toHaveText('100%');
+        await page.keyboard.press('Control+-');
+        await expect(zoom).toHaveText('75%');
+        await page.keyboard.press('Control+0');
+        await expect(zoom).toHaveText(/^Fit /);
+        expect(await canvas.getBoundingBox()).toEqual(fit);
+    });
+
+    test('wheel zoom keeps the label point under the cursor and panning preserves hit testing', async ({ page }) => {
+        await elementsPanel.addBoxElement();
+        await page.locator('#prop-x').fill('240');
+        await page.locator('#prop-y').fill('120');
+        await canvas.clickAtLabelCoords(400, 200);
+        const point = await canvas.labelToClient(290, 145);
+        const before = (await canvas.getBoundingBox())!;
+        await page.mouse.move(point.x, point.y);
+        await page.keyboard.down('Control');
+        await page.mouse.wheel(0, -500);
+        await expect.poll(async () => (await canvas.getDimensions()).width).toBeGreaterThan(before.width * 2);
+        await page.keyboard.up('Control');
+        const anchored = await canvas.labelToClient(290, 145);
+        expect(Math.abs(anchored.x - point.x)).toBeLessThan(2);
+        expect(Math.abs(anchored.y - point.y)).toBeLessThan(2);
+
+        await page.mouse.wheel(0, 40);
+        await expect.poll(async () => (await canvas.labelToClient(290, 145)).y).toBeCloseTo(anchored.y - 40, 0);
+        await page.keyboard.down('Shift');
+        await page.mouse.wheel(0, 60);
+        await expect.poll(async () => (await canvas.labelToClient(290, 145)).x).toBeCloseTo(anchored.x - 60, 0);
+        await page.keyboard.up('Shift');
+        await page.mouse.down({ button: 'middle' });
+        await page.mouse.move(point.x + 30, point.y + 20);
+        await page.mouse.up({ button: 'middle' });
+        const moved = await canvas.labelToClient(290, 145);
+        expect(moved.x).toBeCloseTo(anchored.x - 30, 0);
+        expect(moved.y).toBeCloseTo(anchored.y - 20, 0);
+        await page.mouse.click(moved.x, moved.y);
+        await expect(page.locator('#prop-x')).toHaveValue('240');
+        await expect(page.locator('#prop-y')).toHaveValue('120');
+    });
+
+    test('Back and Forward preserve the open selection and gallery search', async ({ page }) => {
+        await elementsPanel.addTextElement();
+        await page.locator('#prop-content').fill('Navigation test');
+        await page.locator('#view-tab-gallery').click();
+        await expect(page.locator('html')).toHaveAttribute('data-view-ready', 'gallery');
+        await page.locator('#search-input').fill('Amazon');
+        await expect(page.locator('.tcard')).toHaveCount(1);
+        await page.goBack();
+        await expect(page.locator('#view-tab-editor')).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('#prop-content')).toHaveValue('Navigation test');
+        await page.goForward();
+        await expect(page.locator('#view-tab-gallery')).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('#search-input')).toHaveValue('Amazon');
+        await expect(page.locator('.tcard')).toHaveCount(1);
+    });
+
+    test('localhost restores a saved draft including later property edits and label settings', async ({ page }) => {
+        await elementsPanel.addTextElement();
+        await page.locator('#prop-content').fill('Original');
+        await workspace.iconRailButton('label-setup').click();
+        await page.locator('#label-width').fill('76');
+        await expect.poll(() => page.evaluate(() => localStorage.getItem('zebra-local-draft'))).toContain('Original');
+        await page.locator('#prop-content').fill('Revised');
+        await expect.poll(() => page.evaluate(() => localStorage.getItem('zebra-local-draft'))).toContain('Revised');
+        await page.reload();
+        await expect(page.locator('#zpl-output-raw')).toHaveValue(/\^FDRevised\^FS/);
+        await expect(page.locator('#label-width')).toHaveValue('76');
+        await expect(page.locator('#undo-btn')).toBeDisabled();
+    });
+
+    test('an invalid localhost draft does not block a fresh label', async ({ page }) => {
+        await page.evaluate(() => localStorage.setItem('zebra-local-draft', '{broken'));
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('data-view-ready', 'editor');
+        expect(await elementsPanel.getElementCount()).toBe(0);
+        await elementsPanel.addBoxElement();
+        await expect(page.locator('#zpl-output-raw')).toHaveValue(/\^GB/);
+        await expect.poll(() => page.evaluate(() => localStorage.getItem('zebra-local-draft'))).toContain('"BOX"');
+    });
+
     test.describe('Templates view', () => {
         test('hides the floating panels and brings them back as they were', async ({ page }) => {
             await workspace.iconRailButton('layers').click();

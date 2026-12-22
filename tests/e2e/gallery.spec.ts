@@ -47,6 +47,48 @@ test.describe('Gallery', () => {
         expect(filteredCount).toBeLessThan(TEMPLATE_COUNT);
     });
 
+    test('combines example filters, handles no matches and resets the search', async ({ page }) => {
+        await page.keyboard.press('Control+k');
+        const search = page.locator('#search-input');
+        await expect(search).toBeFocused();
+        await page.locator('[data-filter="source"][data-val="examples"]').check();
+        await page.locator('[data-filter="width"][data-val="50"]').check();
+        await page.locator('[data-filter="tag"][data-val="Code 128"]').check();
+        await page.locator('[data-filter="use"][data-val="shipping"]').check();
+        await expect(page.locator('.tcard .name')).toHaveText(['Amazon FBA · FNSKU']);
+        await page.locator('[data-filter="dpi"][data-val="600"]').check();
+        await expect(page.locator('.tcard')).toHaveCount(0);
+        await expect(page.getByText('No templates match those filters.')).toBeVisible();
+        await search.fill('Amazon');
+        await page.locator('#reset-btn').click();
+        await expect(search).toHaveValue('');
+        await expect(page.locator('#filters input[type="checkbox"]:checked')).toHaveCount(0);
+        await expect(page.locator('.tcard')).toHaveCount(TEMPLATE_COUNT);
+    });
+
+    test('sorts examples by printable area, date and name', async ({ page }) => {
+        // Give the examples distinct dates so a no-op recent sort cannot pass.
+        await page.route('**/templates/*.json', async route => {
+            const response = await route.fetch();
+            const json = await response.json();
+            if (json.metadata.use === 'retail') json.metadata.addedAt = '2099-01-01';
+            await route.fulfill({ response, json });
+        });
+        await page.reload();
+        const names = page.locator('.tcard .name');
+        await expect(names).toHaveCount(TEMPLATE_COUNT);
+        const sort = page.locator('#sort-select');
+        await sort.selectOption('size');
+        const ordered = await names.allTextContents();
+        expect(ordered.slice(0, 2).sort()).toEqual(['Amazon FBA · FNSKU', 'Retail Price Tag']);
+        expect(ordered.at(-1)).toContain('DHL');
+        await sort.selectOption('recent');
+        await expect(names.first()).toHaveText('Retail Price Tag');
+        await sort.selectOption('name');
+        const alphabetical = await names.allTextContents();
+        expect(alphabetical).toEqual([...alphabetical].sort((a, b) => a.localeCompare(b)));
+    });
+
     test('clicking a card opens the modal with correct template name', async ({ page }) => {
         const firstCard = page.locator('.tcard').first();
         const templateName = await firstCard.locator('.name').textContent();

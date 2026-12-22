@@ -78,9 +78,52 @@ test.describe('URL Sharing', () => {
         });
     });
 
+    test('menu Copy and Share fall back to copying the selected text with the ZPL panel collapsed', async ({ page }) => {
+        await elementsPanel.addTextElement();
+        await page.locator('#prop-content').fill('Fallback copy');
+        await expect(page.locator('#zpl-output-body')).toBeHidden();
+        await page.evaluate(() => {
+            Object.defineProperty(navigator, 'clipboard', {
+                value: { writeText: async () => { throw new Error('Clipboard unavailable'); } },
+            });
+            document.execCommand = command => {
+                const input = document.activeElement;
+                if (command !== 'copy' || !(input instanceof HTMLTextAreaElement)) return false;
+                sessionStorage.setItem('test-copy', input.value.slice(input.selectionStart, input.selectionEnd));
+                return true;
+            };
+        });
+        const copied = () => page.evaluate(() => sessionStorage.getItem('test-copy'));
+        await zplOutput.openMoreActions();
+        await page.locator('#copy-zpl-menu').click();
+        await expect.poll(copied).toBe(await zplOutput.getZPLCode());
+        await zplOutput.openMoreActions();
+        await page.locator('#share-menu').click();
+        await expect.poll(copied).toContain('#template=');
+        await navigateToSharedUrl(page, (await copied())!);
+        await expect(zplOutput.output).toHaveValue(/Fallback copy/);
+    });
+
+    test('failed clipboard writes report both failures and preserve the label', async ({ page }) => {
+        await elementsPanel.addBoxElement();
+        const original = await zplOutput.getZPLCode();
+        await page.evaluate(() => {
+            Object.defineProperty(navigator, 'clipboard', { value: undefined });
+            document.execCommand = () => false;
+        });
+        await zplOutput.openMoreActions();
+        await page.locator('#copy-zpl-menu').click();
+        await expect(page.locator('#toast-host')).toContainText('Failed to copy ZPL');
+        await zplOutput.openMoreActions();
+        await page.locator('#share-menu').click();
+        await expect(page.locator('#toast-host')).toContainText('Failed to copy share link');
+        await expect(page.locator('#share-btn-label')).toHaveText('Share');
+        await expect(zplOutput.output).toHaveValue(original);
+    });
+
     // ============== IMPORT FROM URL ==============
     test.describe('Import from URL', () => {
-        test('should import template when navigating to a shared URL', async ({ page, context }) => {
+        test('should import a shared URL in preference to a conflicting local draft', async ({ page, context }) => {
             await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
             // Create a template with a text element
@@ -92,7 +135,8 @@ test.describe('URL Sharing', () => {
             // Share and get URL
             const sharedUrl = await shareAndReadUrl();
 
-            // Navigate to shared URL (via about:blank to ensure full reload)
+            await page.locator('#prop-content').fill('Different draft');
+            await expect.poll(() => page.evaluate(() => localStorage.getItem('zebra-local-draft'))).toContain('Different draft');
             await navigateToSharedUrl(page, sharedUrl);
 
             // Wait for async import to complete

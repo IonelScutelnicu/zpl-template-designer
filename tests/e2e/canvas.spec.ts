@@ -233,30 +233,34 @@ test.describe('Canvas - Drag, Resize, and Interactions', () => {
             expect(await elementsPanel.getElementCount()).toBe(1);
         });
 
-        test('should cycle to next element with Tab', async ({ page }) => {
+        test('Tab and Shift+Tab select the next and previous layers with wraparound', async ({ page }) => {
             await elementsPanel.addTextElement();
             await elementsPanel.addBarcodeElement();
-
-            // Select the first element
+            await elementsPanel.addBoxElement();
             await elementsPanel.selectElementByIndex(0);
-            const initialIds = await elementsPanel.getElementIds();
-            expect(initialIds.length).toBe(2);
+            const ids = await elementsPanel.getElementIds();
+            for (const [key, index] of [['Tab', 1], ['Shift+Tab', 0], ['Shift+Tab', 2], ['Tab', 0]] as const) {
+                await page.keyboard.press(key);
+                expect(await canvas.getSelectionCount()).toBe(1);
+                expect(await elementsPanel.isElementSelected(ids[index])).toBe(true);
+            }
+        });
 
-            // Record which element is selected initially
-            const initiallySelected = await elementsPanel.isElementSelected(initialIds[0]);
-
-            // Press Tab to cycle to the next element
-            await page.keyboard.press('Tab');
-            await page.waitForTimeout(200);
-
-            // After Tab, the properties panel should still show an element (not the placeholder)
-            expect(await propertiesPanel.hasNoElementSelected()).toBe(false);
-
-            // The second element should now be selected (a different element than before)
-            const nowSelectedFirst = await elementsPanel.isElementSelected(initialIds[0]);
-            const nowSelectedSecond = await elementsPanel.isElementSelected(initialIds[1]);
-            // At least one element is selected and it may have changed
-            expect(nowSelectedFirst || nowSelectedSecond).toBe(true);
+        test('Alt+click cycles overlapping layers from the top and wraps', async ({ page }) => {
+            await elementsPanel.addBoxElement();
+            await page.keyboard.press('Control+d');
+            await page.keyboard.press('Control+d');
+            const ids = await elementsPanel.getElementIds();
+            const { x, y } = await canvas.getElementGeometry(0);
+            const point = await canvas.labelToClient(x + 40, y + 32);
+            await page.mouse.click(point.x, point.y);
+            expect(await elementsPanel.isElementSelected(ids[2])).toBe(true);
+            await page.keyboard.down('Alt');
+            for (const index of [1, 0, 2]) {
+                await page.mouse.click(point.x, point.y);
+                expect(await elementsPanel.isElementSelected(ids[index])).toBe(true);
+            }
+            await page.keyboard.up('Alt');
         });
     });
 

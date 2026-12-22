@@ -77,6 +77,34 @@ test.describe('Mobile touch canvas interactions', () => {
         expect(after.height).toBeGreaterThan(before.height);
     });
 
+    test('touch marquee selects two boxes and a cancelled group drag can be retried', async ({ page }) => {
+        await page.goto('/');
+        const elements = new ElementsPanel(page);
+        const canvas = new Canvas(page);
+        await elements.addBoxElement();
+        await canvas.touchTapAtLabelCoords(600, 300);
+        await canvas.touchDragLabelCoords(100, 75, 300, 175);
+        expect(await canvas.getElementGeometry(0)).toMatchObject({ x: 250, y: 150 });
+        await elements.addBoxElement();
+        const original = await page.locator('#zpl-output-raw').inputValue();
+        await canvas.touchTapAtLabelCoords(600, 300);
+        await canvas.touchDragLabelCoords(10, 10, 450, 250, true);
+        expect(await canvas.isMarqueeOverlayVisible()).toBe(false);
+        await canvas.touchTapAtLabelCoords(600, 300);
+        expect(await canvas.getSelectionCount()).toBe(0);
+        await canvas.touchDragLabelCoords(10, 10, 450, 250);
+        expect(await canvas.getSelectionCount()).toBe(2);
+
+        await canvas.touchDragLabelCoords(300, 175, 380, 215, true);
+        await expect(page.locator('#zpl-output-raw')).toHaveValue(original);
+        expect(await canvas.getSelectionCount()).toBe(2);
+        await canvas.touchDragLabelCoords(300, 175, 380, 215);
+        expect(await canvas.getElementGeometry(0)).toMatchObject({ x: 330, y: 190 });
+        expect(await canvas.getElementGeometry(1)).toMatchObject({ x: 130, y: 90 });
+        await page.locator('#undo-btn').click();
+        await expect(page.locator('#zpl-output-raw')).toHaveValue(original);
+    });
+
     test('should restore element position when a touch drag is cancelled', async ({ page }) => {
         await page.goto('/');
         const elementsPanel = new ElementsPanel(page);

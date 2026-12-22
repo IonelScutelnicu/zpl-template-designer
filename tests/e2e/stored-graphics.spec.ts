@@ -96,6 +96,21 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     expect(await page.locator('#zpl-output-raw').inputValue()).toContain('^XGR:LOGO.GRF,1,1^FS');
   });
 
+  test('switching the recall source keeps its scale and updates dimensions and usage', async ({ page }) => {
+    await page.goto('/');
+    await pasteZPL(page, SOLID_DG + '\n~DGR:WIDE.GRF,8,2,FFFFFFFFFFFFFFFF\n' +
+      '^XA^FO50,50^XGR:LOGO.GRF,2,2^FS^XZ', 1);
+    await new ElementsPanel(page).selectElementByIndex(0);
+    const source = page.locator('#prop-graphic-source');
+    const size = page.locator('#prop-graphic-size-caption');
+    await expect(size).toContainText('16×16 dots');
+    await source.selectOption('R:WIDE.GRF');
+    await expect(size).toContainText('32×8 dots');
+    await expect(page.locator('#zpl-output-raw')).toHaveValue(/\^FO50,50\^XGR:WIDE\.GRF,2,2/);
+    await openGraphicsPanel(page);
+    await expect(page.locator('#stored-graphics-list')).toContainText(/WIDE\.GRF.*Used by 1 element/s);
+  });
+
   test('clamps magnification to the 1-10 ^XG range', async ({ page }) => {
     await page.goto('/?e2e=1');
     await pasteZPL(page, `${SOLID_DG}\n^XA\n^FO50,50^XGR:LOGO.GRF,4,4^FS\n^XZ`, 1);
@@ -145,6 +160,42 @@ test.describe('Stored graphics (~DG / ^XG / ^IM)', () => {
     const contents = Buffer.concat(chunks).toString('utf8');
     expect(contents.startsWith('~DGE:BRAND.GRF,32,2,')).toBe(true);
     expect(contents).not.toContain('^XA');
+  });
+
+  test('removing a shared graphic confirms all recalls and restores them in one undo', async ({ page }) => {
+    await page.goto('/');
+    await pasteZPL(page, SOLID_DG + '\n^XA^FO20,20^XGR:LOGO.GRF,2,2^FS' +
+      '^FO60,60^IMR:LOGO.GRF^FS^FO100,100^GB80,40,2^FS^XZ', 3);
+    await openGraphicsPanel(page);
+    const list = page.locator('#stored-graphics-list');
+    const remove = list.getByRole('button', { name: 'Remove R:LOGO.GRF' });
+    const output = page.locator('#zpl-output-raw');
+    const original = await output.inputValue();
+    const layers = page.locator('#elements-list .element-item');
+
+    await remove.click();
+    await expect(page.locator('#confirm-message')).toContainText('2 elements on this label recall R:LOGO.GRF');
+    await page.locator('#confirm-cancel-btn').click();
+    await expect(list).toContainText('Used by 2 elements');
+    await expect(layers).toHaveCount(3);
+    await expect(output).toHaveValue(original);
+    await expect(page.locator('#undo-btn')).toBeDisabled();
+
+    await remove.click();
+    await page.locator('#confirm-ok-btn').click();
+    await expect(list).toContainText('No stored graphics');
+    await expect(layers).toHaveCount(1);
+    await expect(output).toHaveValue(/\^FO100,100\^GB80,40,2/);
+    await expect(output).not.toHaveValue(/LOGO\.GRF/);
+
+    await page.locator('#undo-btn').click();
+    await expect(list).toContainText('Used by 2 elements');
+    await expect(list).toContainText('Image attached');
+    await expect(layers).toHaveCount(3);
+    await expect(output).toHaveValue(original);
+    await page.locator('#redo-btn').click();
+    await expect(layers).toHaveCount(1);
+    await expect(list).toContainText('No stored graphics');
   });
 
   test('rejects a path that is not a valid printer graphic path', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PropertiesPanel, Canvas } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, Canvas, ZPLOutput } from '../page-objects';
 import type { Page } from '@playwright/test';
 
 /**
@@ -367,6 +367,94 @@ test.describe('Multi-select', () => {
         await page.keyboard.press('Control+z');
         await canvas.waitForReady();
         expect(await elementsPanel.getElementCount()).toBe(3);
+    });
+
+    const threeBoxes = '^XA^FO20,20^GB40,40,2^FS^FO100,110^GB60,60,2^FS^FO320,320^GB30,30,2^FS^XZ';
+
+    for (const { axis, rotated, expectedX, expectedY } of [
+        { axis: 'horizontal', rotated: false, expectedX: 160, expectedY: 110 },
+        { axis: 'vertical', rotated: false, expectedX: 100, expectedY: 160 },
+        { axis: 'horizontal', rotated: true, expectedX: 100, expectedY: 160 },
+    ]) {
+        test(`distribute ${axis} at ${rotated ? 90 : 0}° gives equal gaps and one undo`, async ({ page }) => {
+            const zpl = new ZPLOutput(page);
+            await zpl.openZplFromContent(threeBoxes);
+            const before = await zpl.getZPLCode();
+            if (rotated) await page.locator('#rotate-view-btn').click();
+            await canvas.selectAll();
+            await page.locator(`[data-group-distribute="${axis}"]`).click();
+
+            // Endpoints 60 and 320 leave two 100-dot gaps around the 60-dot box.
+            expect(await getXs(page)).toEqual([20, expectedX, 320]);
+            expect(await getYs(page)).toEqual([20, expectedY, 320]);
+            await zpl.verifyZPLContains(`^FO${expectedX},${expectedY}^GB60,60`);
+            await page.keyboard.press('Control+z');
+            await expect(zpl.output).toHaveValue(before);
+        });
+    }
+
+    test('group context menu distributes around locked layers and matches height', async ({ page }) => {
+        const zpl = new ZPLOutput(page);
+        await zpl.openZplFromContent(threeBoxes.replace('^XZ', '^FO140,240^GB20,80,2^FS^XZ'));
+        await elementsPanel.selectElementByIndex(3);
+        await page.locator('#elements-list .lock-btn').nth(3).click();
+        await canvas.selectAll();
+        const point = await canvas.labelToClient(120, 130);
+        await page.mouse.click(point.x, point.y, { button: 'right' });
+        await page.locator('#canvas-context-menu [data-action="distribute-horizontally"]').click();
+        expect(await getXs(page)).toEqual([20, 160, 320, 140]);
+        await page.locator('[data-group-match="height"]').click();
+        await zpl.verifyZPLContains('^FO20,20^GB40,60');
+        await zpl.verifyZPLContains('^FO320,320^GB30,60');
+        await zpl.verifyZPLContains('^FO140,240^GB20,80');
+    });
+
+    for (const action of ['copy and paste', 'duplicate']) {
+        test(`group ${action} selects only the offset copies and undoes as a unit`, async ({ page }) => {
+            const zpl = new ZPLOutput(page);
+            await zpl.openZplFromContent(threeBoxes);
+            const before = await zpl.getZPLCode();
+            await canvas.clickAtLabelCoords(40, 40);
+            await canvas.shiftClickAtLabelCoords(120, 130);
+            if (action === 'duplicate') {
+                await page.keyboard.press('Control+d');
+            } else {
+                await page.keyboard.press('Control+c');
+                await canvas.clickAtLabelCoords(500, 300);
+                await page.keyboard.press('Control+v');
+            }
+            expect(await getXs(page)).toEqual([20, 100, 320, 30, 110]);
+            expect(await getYs(page)).toEqual([20, 110, 320, 30, 120]);
+            expect(await canvas.getSelectionCount()).toBe(2);
+            const ids = await elementsPanel.getElementIds();
+            expect(await elementsPanel.isElementSelected(ids[3])).toBe(true);
+            expect(await elementsPanel.isElementSelected(ids[4])).toBe(true);
+            await zpl.verifyZPLContains('^FO30,30^GB40,40');
+            await zpl.verifyZPLContains('^FO110,120^GB60,60');
+            await page.keyboard.press('Control+z');
+            await expect(zpl.output).toHaveValue(before);
+            await page.keyboard.press('Control+y');
+            expect(await getXs(page)).toEqual([20, 100, 320, 30, 110]);
+        });
+    }
+
+    test('Escape during a group drag restores all positions without committing history', async ({ page }) => {
+        const zpl = new ZPLOutput(page);
+        await zpl.openZplFromContent(threeBoxes);
+        const before = await zpl.getZPLCode();
+        await canvas.selectAll();
+        const from = await canvas.labelToClient(120, 130);
+        const to = await canvas.labelToClient(200, 150);
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move(to.x, to.y, { steps: 5 });
+        expect(await getXs(page)).toEqual([100, 180, 400]);
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        expect(await getXs(page)).toEqual([20, 100, 320]);
+        expect(await getYs(page)).toEqual([20, 110, 320]);
+        await expect(zpl.output).toHaveValue(before);
+        await expect(page.locator('#undo-btn')).toBeDisabled();
     });
 
     test('align-left aligns all selected to the leftmost edge', async ({ page }) => {

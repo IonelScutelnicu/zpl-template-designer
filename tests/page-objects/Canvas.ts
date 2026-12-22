@@ -200,7 +200,7 @@ export class Canvas {
      * At 0 degrees it reduces to rect.left + labelX * zoom * cssScale, which is
      * what the unrotated helpers always used.
      */
-    private async labelToClient(labelX: number, labelY: number): Promise<{ x: number; y: number }> {
+    async labelToClient(labelX: number, labelY: number): Promise<{ x: number; y: number }> {
         await this.resetScroll();
         return await this.canvas.evaluate((el, { lx, ly }) => {
             const canvas = el as HTMLCanvasElement;

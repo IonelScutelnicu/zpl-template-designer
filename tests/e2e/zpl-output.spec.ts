@@ -760,6 +760,32 @@ test.describe('ZPL Output - Generation and Validation', () => {
             expect(zpl).not.toContain('^LL');
         });
 
+        test('thermal transfer and auto tracking survive ZPL import and media type undo', async ({ page }) => {
+            await openTab(page, 'label-setup');
+            const transfer = page.locator('[data-media-type="T"]');
+            const direct = page.locator('[data-media-type="D"]');
+            const auto = page.locator('[data-media-tracking="A"]');
+            await expect(direct).toHaveAttribute('aria-pressed', 'true');
+            await transfer.click();
+            await auto.click();
+            await zplOutput.verifyZPLContains('^MTT');
+            await zplOutput.verifyZPLContains('^MNA');
+            await zplOutput.verifyZPLNotContains('^LL');
+            const saved = await zplOutput.getZPLCode();
+            await direct.click();
+            await auto.click();
+            await zplOutput.verifyZPLContains('^MTD');
+            await zplOutput.verifyZPLNotContains('^MN');
+            await zplOutput.openZplFromContent(saved);
+            await expect(transfer).toHaveAttribute('aria-pressed', 'true');
+            await expect(auto).toHaveAttribute('aria-pressed', 'true');
+            await direct.click();
+            await zplOutput.verifyZPLContains('^MTD');
+            await page.locator('#undo-btn').click();
+            await expect(transfer).toHaveAttribute('aria-pressed', 'true');
+            await zplOutput.verifyZPLContains('^MTT');
+        });
+
         test('should emit ^MNY when web gap media is selected', async ({ page }) => {
             await openTab(page, 'label-setup');
             await page.locator('[data-media-tracking="Y"]').click();

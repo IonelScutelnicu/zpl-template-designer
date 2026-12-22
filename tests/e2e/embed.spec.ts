@@ -87,6 +87,29 @@ test.describe('Embed mode', () => {
         expect(result).not.toContain('"source"');
     });
 
+    test('iframe reload restores the latest host document, preview values and fonts', async ({ page }) => {
+        const host = new EmbedHost(page);
+        await host.goto();
+        await host.loadTemplateBtn.click();
+        await expect(host.frame.locator('#elements-list')).toContainText('Hello from host');
+        await host.loadFontZplBtn.click();
+        await expect(host.frame.locator('#custom-fonts-list')).toContainText('Ready');
+        await host.setPreviewDataBtn.click();
+        const price = host.frame.locator('#preview-data-panel [data-placeholder="price"]');
+        await expect(price).toHaveValue('19.99');
+        const frame = page.frames().find(f => f.parentFrame() === page.mainFrame())!;
+        await Promise.all([
+            frame.waitForNavigation(),
+            frame.evaluate(() => location.reload()),
+        ]);
+        await expect(host.frame.locator('#elements-list')).toContainText('Handling 0123');
+        await expect(host.frame.locator('#custom-fonts-list')).toContainText('Ready');
+        await expect(price).toHaveValue('19.99');
+        await host.frame.locator('#embed-save-btn').click();
+        await host.expectStatus('saved');
+        expect(await host.getResultText()).toContain('^CWK,E:OCRA.TTF');
+    });
+
     test('host-supplied preview data reaches the Preview Data panel', async ({ page }) => {
         const host = new EmbedHost(page);
         await host.goto();

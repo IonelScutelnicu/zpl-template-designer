@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { ElementsPanel, PropertiesPanel, ZPLOutput, openTab } from '../page-objects';
+import { ElementsPanel, PropertiesPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -495,39 +495,22 @@ test.describe('Import/Export - Template Persistence', () => {
 
     // ============== INVALID JSON HANDLING ==============
     test.describe('Invalid JSON Handling', () => {
-        test('should handle malformed JSON gracefully', async ({ page }) => {
-            const tempPath = path.join(__dirname, '../fixtures/invalid.json');
-            fs.writeFileSync(tempPath, 'not valid json {{{');
-
-            // Import should not crash the app
-            await zplOutput.importTemplate(tempPath);
-            await page.waitForTimeout(500);
-
-            // App should still be functional
-            await elementsPanel.addTextElement();
-            expect(await elementsPanel.getElementCount()).toBe(1);
-
-            fs.unlinkSync(tempPath);
-        });
-
-        test('should handle missing elements array gracefully', async ({ page }) => {
-            const template = {
-                labelSettings: { width: 100, height: 50, dpmm: 8 }
-                // No elements array
-            };
-
-            const tempPath = path.join(__dirname, '../fixtures/missing-elements.json');
-            fs.writeFileSync(tempPath, JSON.stringify(template));
-
-            await zplOutput.importTemplate(tempPath);
-            await page.waitForTimeout(500);
-
-            // App should still be functional
-            await elementsPanel.addTextElement();
-            expect(await elementsPanel.getElementCount()).toBeGreaterThanOrEqual(0);
-
-            fs.unlinkSync(tempPath);
-        });
+        for (const [name, content] of [
+            ['malformed JSON', 'not valid json {{{'],
+            ['missing elements array', JSON.stringify({ labelSettings: { width: 70, height: 50, dpmm: 8 } })],
+        ]) {
+            test(`rejects ${name} without changing existing work`, async ({ page }) => {
+                await elementsPanel.addBoxElement();
+                const original = await zplOutput.getZPLCode();
+                await zplOutput.importTemplateFromJSON(content);
+                await expect(page.locator('#toast-host')).toContainText('Invalid template format');
+                await expect(zplOutput.output).toHaveValue(original);
+                await elementsPanel.addTextElement();
+                expect(await elementsPanel.getElementCount()).toBe(2);
+                await zplOutput.verifyZPLContains('^GB');
+                await zplOutput.verifyZPLContains('^FD');
+            });
+        }
 
         test('should handle empty elements array', async ({ page }) => {
             const template = {
@@ -620,6 +603,98 @@ test.describe('Import/Export - Template Persistence', () => {
             await expect(page.locator('#elements-list .element-item')).toHaveCount(1, { timeout: 5000 });
             await zplOutput.verifyZPLContains('^FDREPLACED');
         });
+    });
+
+    test('editing ZPL after a warning discards the pending import', async ({ page }) => {
+        await zplOutput.openMoreActions();
+        await page.locator('#import-zpl-btn').click();
+        const input = page.locator('#zpl-import-input');
+        const confirm = page.locator('#zpl-import-confirm-btn');
+        await input.fill('^XA^FO0,0^GFA,16,16,1,:Z64:somebase64stuff:1234^FS^XZ');
+        await confirm.click();
+        await expect(confirm).toHaveText('Import Anyway');
+        await expect(page.locator('#zpl-import-warnings')).toBeVisible();
+        await input.fill('^XA^FO20,40^GB120,50,2^FS^XZ');
+        await expect(confirm).toHaveText('Import');
+        await expect(page.locator('#zpl-import-warnings')).toBeHidden();
+        await confirm.click();
+        await expect(page.locator('#zpl-import-modal')).toBeHidden();
+        await zplOutput.verifyZPLContains('^FO20,40^GB120,50,2');
+        await zplOutput.verifyZPLNotContains('^GF');
+    });
+
+    test('Export for Gallery validates metadata and downloads a reusable template', async ({ page }) => {
+        await elementsPanel.addBoxElement();
+        const original = await zplOutput.getZPLCode();
+        await zplOutput.openMoreActions();
+        await page.locator('#export-gallery-btn').click();
+        const confirm = page.locator('#export-gallery-confirm-btn');
+        await page.locator('#gallery-name').fill(' Retail / A-42 ');
+        await confirm.click();
+        await expect(page.locator('#toast-host')).toContainText('Name and description are required');
+        await expect(page.locator('#export-gallery-modal')).toBeVisible();
+        await page.locator('#gallery-use').selectOption('retail');
+        await page.locator('#gallery-tags').fill(' EAN-13, , QR Code, ');
+        await page.locator('#gallery-desc').fill(' Price tag ');
+        const pending = page.waitForEvent('download');
+        await confirm.click();
+        const file = await pending;
+        expect(file.suggestedFilename()).toBe('retail-a-42.json');
+        const json = fs.readFileSync(await file.path(), 'utf8');
+        expect(JSON.parse(json).metadata).toEqual({
+            name: 'Retail / A-42', use: 'retail', tags: ['EAN-13', 'QR Code'], desc: 'Price tag', media: '100×50 mm',
+        });
+        await elementsPanel.addCircleElement();
+        await zplOutput.importTemplateFromJSON(json);
+        await expect(zplOutput.output).toHaveValue(original);
+        await zplOutput.openMoreActions();
+        await page.locator('#export-gallery-btn').click();
+        await expect(page.locator('#gallery-name')).toHaveValue('Retail / A-42');
+        await expect(page.locator('#gallery-tags')).toHaveValue('EAN-13, QR Code');
+    });
+
+    test('mixed JSON round-trip restores editable font, graphic, raw command and preview data', async ({ page }) => {
+        await elementsPanel.addTextElement();
+        await page.locator('#prop-content').fill('Lot %lot%');
+        await openTab(page, 'preview-data');
+        await page.locator('#preview-data-panel [data-placeholder="lot"]').fill('A-42');
+        await openTab(page, 'font');
+        await page.locator('#custom-font-upload').setInputFiles(path.resolve('src/fonts/OCRA.ttf'));
+        await expect(page.locator('#custom-fonts-list')).toContainText('Ready');
+        await page.locator('#font-picker .font-picker-trigger').click();
+        await page.locator('[data-menu-for="font-id"] [data-font-id="I"]').click();
+        await openTab(page, 'add');
+        await page.locator('#add-raw-btn').click();
+        await page.locator('#prop-raw-text').fill('^RFW,H^FDABCD^FS');
+        await elementsPanel.addGraphicElement(buildSquarePngBuffer());
+        await page.locator('#prop-graphic-to-storage').click();
+        await zplOutput.verifyZPLContains('^XG');
+        const original = await zplOutput.getZPLCode();
+        expect(original).toContain('^CWI,E:OCRA.TTF');
+        expect(original).toContain('Lot %lot%');
+        expect(original).toContain('^RFW,H^FDABCD^FS');
+        expect(original).not.toMatch(/~DY|~DG/);
+
+        const pending = page.waitForEvent('download');
+        await zplOutput.exportTemplate();
+        const json = fs.readFileSync(await (await pending).path(), 'utf8');
+        await page.keyboard.press('Control+Alt+n');
+        await page.locator('#confirm-ok-btn').click();
+        await expect(page.locator('#elements-list .element-item')).toHaveCount(0);
+        await zplOutput.importTemplateFromJSON(json);
+        await expect(zplOutput.output).toHaveValue(original);
+        await openTab(page, 'preview-data');
+        await expect(page.locator('#preview-data-panel [data-placeholder="lot"]')).toHaveValue('A-42');
+        await openTab(page, 'font');
+        await expect(page.locator('#custom-fonts-list')).toContainText('Ready');
+        await openTab(page, 'graphics');
+        await expect(page.locator('#stored-graphics-list')).toContainText('Image attached');
+        await elementsPanel.selectElementByIndex(2);
+        await page.locator('#prop-graphic-inline').click();
+        await expect(page.locator('#prop-graphic-threshold')).toBeEnabled();
+        await zplOutput.verifyZPLContains('^GFA');
+        await elementsPanel.selectElementByIndex(1);
+        await expect(page.locator('#prop-raw-text')).toHaveValue('^RFW,H^FDABCD^FS');
     });
 
     // ============== ROUND-TRIP ==============

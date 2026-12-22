@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import { PNG } from 'pngjs';
 import type { Page } from '@playwright/test';
 import { ElementsPanel, PropertiesPanel, ZPLOutput, buildSquarePngBuffer, openTab } from '../page-objects';
 
@@ -23,6 +24,46 @@ test.describe('Properties Panel - Comprehensive Property Testing', () => {
         zplOutput = new ZPLOutput(page);
     });
 
+    test('resizing an inline image locks, frees and restores the natural aspect ratio', async ({ page }) => {
+        await elementsPanel.addGraphicElement(buildSquarePngBuffer());
+        const width = page.locator('#prop-graphic-width');
+        const height = page.locator('#prop-graphic-height');
+        const lock = page.locator('#prop-graphic-aspect-lock');
+        await expect(height).toBeDisabled();
+        await width.fill('32');
+        await expect(height).toHaveValue('32');
+        await zplOutput.verifyZPLContains('^GFA,128,128,4,');
+        await lock.click();
+        await height.fill('12');
+        await zplOutput.verifyZPLContains('^GFA,48,48,4,');
+        await width.fill('24');
+        await zplOutput.verifyZPLContains('^GFA,36,36,3,');
+        await expect(height).toHaveValue('12');
+        await lock.click();
+        await expect(height).toBeDisabled();
+        await expect(height).toHaveValue('24');
+        await zplOutput.verifyZPLContains('^GFA,72,72,3,');
+    });
+
+    test('replacing an inline image and moving its threshold changes the printed pixels', async ({ page }) => {
+        const chooser = page.waitForEvent('filechooser');
+        await page.locator('#add-graphic-btn').click();
+        await (await chooser).setFiles({ name: 'logo.png', mimeType: 'image/png', buffer: buildSquarePngBuffer() });
+        await zplOutput.verifyZPLContains('^GFA,32,32,2,');
+        const gray = new PNG({ width: 16, height: 8 });
+        gray.data.fill(160);
+        for (let i = 3; i < gray.data.length; i += 4) gray.data[i] = 255;
+        const replace = page.waitForEvent('filechooser');
+        await page.locator('#prop-graphic-replace').click();
+        await (await replace).setFiles({ name: 'gray.png', mimeType: 'image/png', buffer: PNG.sync.write(gray) });
+        // ACS encodes a white row with "," and a black row with "!", then repeats with ":".
+        await zplOutput.verifyZPLContains('^GFA,16,16,2,,:::::::^FS');
+        await page.locator('#prop-graphic-threshold').fill('200');
+        await expect(page.locator('#prop-graphic-threshold-value')).toHaveText('200');
+        await zplOutput.verifyZPLContains('^GFA,16,16,2,!:::::::^FS');
+        expect(await elementsPanel.getElementCount()).toBe(1);
+    });
+
     // ============== TEXT ELEMENT PROPERTIES ==============
     test.describe('Text Element Properties', () => {
         test.beforeEach(async () => {
@@ -39,6 +80,23 @@ test.describe('Properties Panel - Comprehensive Property Testing', () => {
             await propertiesPanel.setProperty('prop-y', 200);
             const zpl = await zplOutput.getZPLCode();
             expect(zpl).toMatch(/\^FO\d+,200/);
+        });
+
+        test('print direction preserves the gap and disables it in vertical layout', async ({ page }) => {
+            const direction = page.locator('#prop-print-direction');
+            const gap = page.locator('#prop-char-gap');
+            await gap.fill('7');
+            await zplOutput.verifyZPLContains('^FPH,7');
+            await direction.selectOption('V');
+            await expect(gap).toBeDisabled();
+            await zplOutput.verifyZPLContains('^FPV,7');
+            await direction.selectOption('R');
+            await expect(gap).toBeEnabled();
+            await expect(gap).toHaveValue('7');
+            await zplOutput.verifyZPLContains('^FPR,7');
+            await direction.selectOption('H');
+            await gap.fill('0');
+            await zplOutput.verifyZPLNotContains('^FP');
         });
 
         test('should update text content and reflect in ZPL output', async () => {
