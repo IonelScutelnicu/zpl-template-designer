@@ -69,6 +69,22 @@ test.describe('Editor workspace', () => {
             await expect(workspace.warningsPanel).not.toHaveClass(/\bfs-chip-expanded\b/);
         });
 
+        test('the warnings chip comes back collapsed after the warnings clear', async ({ page }) => {
+            const setWarnings = (warnings: object[]) => page.evaluate((w) => {
+                (window as unknown as { appState: { setWarnings: (w: object[]) => void } }).appState.setWarnings(w);
+            }, warnings);
+            const warning = { message: 'Test warning' };
+
+            await setWarnings([warning]);
+            await workspace.warningsPanel.getByText('ZPL Warnings').click();
+            await expect(page.locator('#warnings-list')).toBeVisible();
+
+            await setWarnings([]);
+            await setWarnings([warning]);
+            await expect(workspace.warningsPanel).toBeVisible();
+            await expect(page.locator('#warnings-list')).toBeHidden();
+        });
+
         test('the section-title chevron collapses to just the rail', async ({ page }) => {
             await page.locator('.fs-section-title[data-fs-tab="add"] [data-fs-section-collapse]').click();
             await expect(workspace.elementsCard).toBeHidden();

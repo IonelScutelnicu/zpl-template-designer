@@ -62,21 +62,6 @@ export class Canvas {
     }
 
     /**
-     * Click at a specific position on the canvas (relative to canvas origin)
-     */
-    async clickAt(x: number, y: number): Promise<void> {
-        await this.canvas.click({ position: { x, y } });
-    }
-
-    /**
-     * Select an element by clicking at its approximate position
-     * Note: This requires knowing where the element is rendered on the canvas
-     */
-    async selectElementAtPosition(x: number, y: number): Promise<void> {
-        await this.clickAt(x, y);
-    }
-
-    /**
      * Drag from one position to another on the canvas
      */
     async drag(fromX: number, fromY: number, toX: number, toY: number): Promise<void> {
@@ -110,13 +95,6 @@ export class Canvas {
         for (let i = 0; i < times; i++) {
             await this.page.keyboard.press(keyMap[direction]);
         }
-    }
-
-    /**
-     * Delete the selected element using keyboard
-     */
-    async deleteSelected(): Promise<void> {
-        await this.page.keyboard.press('Delete');
     }
 
     /**
@@ -177,14 +155,6 @@ export class Canvas {
     }
 
     /**
-     * Take a screenshot and save to a file
-     */
-    async takeScreenshotToFile(path: string): Promise<void> {
-        await this.deselect();
-        await this.canvas.screenshot({ path });
-    }
-
-    /**
      * Get the canvas dimensions
      */
     async getDimensions(): Promise<{ width: number; height: number }> {
@@ -198,25 +168,6 @@ export class Canvas {
      */
     async isVisible(): Promise<boolean> {
         return await this.canvas.isVisible();
-    }
-
-    /**
-     * Get canvas pixel data at a specific point (for advanced testing)
-     * Note: This evaluates JavaScript in the browser context
-     */
-    async getPixelColor(x: number, y: number): Promise<{ r: number; g: number; b: number; a: number }> {
-        return await this.page.evaluate(({ x, y }) => {
-            const canvas = document.getElementById('label-canvas') as HTMLCanvasElement;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) throw new Error('Could not get canvas context');
-            const imageData = ctx.getImageData(x, y, 1, 1);
-            return {
-                r: imageData.data[0],
-                g: imageData.data[1],
-                b: imageData.data[2],
-                a: imageData.data[3]
-            };
-        }, { x, y });
     }
 
     /**
@@ -354,12 +305,6 @@ export class Canvas {
     async getSelectionCount(): Promise<number> {
         return await this.page.evaluate(() =>
             (window as unknown as { appState: { selectionCount: number } }).appState.selectionCount);
-    }
-
-    /** Currently selected element ids (reads window.appState). */
-    async getSelectionIds(): Promise<string[]> {
-        return await this.page.evaluate(() =>
-            [...(window as unknown as { appState: { selectedIds: string[] } }).appState.selectedIds]);
     }
 
     /** Number of undo/redo history entries (reads window.appState). */

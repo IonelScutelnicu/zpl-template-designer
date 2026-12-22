@@ -23,7 +23,6 @@ export class Workspace {
     readonly iconRail: Locator;
     readonly zoomControls: Locator;
     readonly elementsCard: Locator;
-    readonly propertiesCard: Locator;
     readonly settingsCard: Locator;
     readonly warningsPanel: Locator;
 
@@ -36,7 +35,6 @@ export class Workspace {
         this.iconRail = page.locator('#fs-icon-rail');
         this.zoomControls = page.locator('#zoom-controls');
         this.elementsCard = page.locator('#elements-card');
-        this.propertiesCard = page.locator('#properties-card');
         this.settingsCard = page.locator('#settings-card');
         this.warningsPanel = page.locator('#warnings-panel');
     }

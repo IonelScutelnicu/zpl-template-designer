@@ -114,38 +114,6 @@
       transition: transform 0.2s ease, opacity 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
     }
 
-    .element-item.move-up {
-      animation: slideUp 0.15s ease;
-    }
-
-    .element-item.move-down {
-      animation: slideDown 0.15s ease;
-    }
-
-    @keyframes slideUp {
-      from {
-        transform: translateY(100%);
-        opacity: 0.5;
-      }
-
-      to {
-        transform: translateY(0);
-        opacity: 1;
-      }
-    }
-
-    @keyframes slideDown {
-      from {
-        transform: translateY(-100%);
-        opacity: 0.5;
-      }
-
-      to {
-        transform: translateY(0);
-        opacity: 1;
-      }
-    }
-
     .reorder-btn {
       opacity: 0;
       transition: opacity 0.15s ease;
@@ -699,9 +667,7 @@
       }
     }
 
-    /* ZPL card is anchored at the bottom of the screen, so its
-       dropdowns must open upward and must not be clipped by overflow:hidden.
-       With overflow:visible the child corners need their own rounding to
+    /* With overflow:visible the child corners need their own rounding to
        match the parent's pill shape. */
     #view-editor #zpl-card {
       overflow: visible;
@@ -722,12 +688,6 @@
       border-bottom-left-radius: 0.5rem;
       border-bottom-right-radius: 0.5rem;
       overflow: hidden;
-    }
-
-    #view-editor #zpl-more-menu {
-      top: auto;
-      bottom: calc(100% + 0.5rem);
-      margin-top: 0;
     }
 
     /* Header itself stays put; ensure it remains above floating chrome */

@@ -154,24 +154,6 @@ export class PreviewPanel {
     }
 
     /**
-     * Take a screenshot of the canvas preview
-     */
-    async getCanvasPreviewImage(): Promise<Buffer> {
-        await this.switchToCanvasMode();
-        await this.canvas.waitFor({ state: 'visible' });
-        return await this.canvas.screenshot();
-    }
-
-    /**
-     * Take a screenshot of the API preview image
-     */
-    async getAPIPreviewImage(): Promise<Buffer> {
-        await this.switchToAPIMode();
-        await this.waitForAPIPreviewLoaded();
-        return await this.previewImage.screenshot();
-    }
-
-    /**
      * Get the src URL of the API preview image
      */
     async getAPIPreviewSrc(): Promise<string | null> {
@@ -195,27 +177,4 @@ export class PreviewPanel {
         });
         return Buffer.from(dataUrl.split(',')[1], 'base64');
     }
-
-    /**
-     * Compare canvas preview with API preview
-     * Returns true if images are similar within threshold
-     */
-    async compareCanvasWithAPIPreview(threshold: number = 0.1): Promise<{
-        match: boolean;
-        diffPixels?: number;
-        canvasImage: Buffer;
-        apiImage: Buffer;
-    }> {
-        const canvasImage = await this.getCanvasPreviewImage();
-        const apiImage = await this.getAPIPreviewImage();
-
-        // Note: Actual pixel comparison would require pixelmatch library
-        // This is a placeholder that returns the images for external comparison
-        return {
-            match: true, // Placeholder - actual comparison should use pixelmatch
-            canvasImage,
-            apiImage
-        };
-    }
-
 }

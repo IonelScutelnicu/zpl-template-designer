@@ -126,11 +126,6 @@ export class ElementsPanel {
         await items.nth(index).click();
     }
 
-    async selectElementById(elementId: string): Promise<void> {
-        await openTab(this.page, 'layers');
-        await this.elementsList.locator(`.element-item[data-id="${elementId}"]`).click();
-    }
-
     async deleteElementByIndex(index: number): Promise<void> {
         await openTab(this.page, 'layers');
         const items = this.elementsList.locator('.element-item');
@@ -138,18 +133,6 @@ export class ElementsPanel {
         // Hover to make delete button visible
         await item.hover();
         await item.locator('.delete-btn').click();
-    }
-
-    async deleteElementById(elementId: string): Promise<void> {
-        await openTab(this.page, 'layers');
-        const item = this.elementsList.locator(`.element-item[data-id="${elementId}"]`);
-        await item.hover();
-        await item.locator('.delete-btn').click();
-    }
-
-    async deleteSelectedElement(): Promise<void> {
-        // Delete via keyboard
-        await this.page.keyboard.press('Delete');
     }
 
     async getElementIds(): Promise<string[]> {

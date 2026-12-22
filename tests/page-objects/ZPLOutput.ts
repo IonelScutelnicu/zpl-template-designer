@@ -48,10 +48,6 @@ export class ZPLOutput {
         return await this.output.inputValue();
     }
 
-    async getHighlightedHtml(): Promise<string> {
-        return await this.highlightedOutput.innerHTML();
-    }
-
     /**
      * Copy the ZPL code to clipboard
      */
@@ -88,14 +84,6 @@ export class ZPLOutput {
     }
 
     /**
-     * Verify exact ZPL output match
-     */
-    async verifyZPLEquals(expectedZPL: string): Promise<void> {
-        const zpl = await this.getZPLCode();
-        expect(zpl.trim()).toBe(expectedZPL.trim());
-    }
-
-    /**
      * Verify the ZPL starts with ^XA (required for valid ZPL)
      */
     async verifyValidZPLStart(): Promise<void> {
@@ -109,14 +97,6 @@ export class ZPLOutput {
     async verifyValidZPLEnd(): Promise<void> {
         const zpl = await this.getZPLCode();
         expect(zpl.trim()).toMatch(/\^XZ$/);
-    }
-
-    /**
-     * Verify ZPL has valid start and end markers
-     */
-    async verifyValidZPLFormat(): Promise<void> {
-        await this.verifyValidZPLStart();
-        await this.verifyValidZPLEnd();
     }
 
     /**

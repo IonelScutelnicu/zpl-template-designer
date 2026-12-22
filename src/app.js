@@ -17,7 +17,7 @@ import { StoredGraphicsManager } from './ui/StoredGraphicsManager.js';
 import { attachFontPicker, ensureSpecimenFaces, fontPickerHtml } from './ui/FontPicker.js';
 import { MAX_CUSTOM_FONT_BYTES, buildFontDownloadPreamble, bytesToBase64, fontPreambleSignature, formatFontDownload, isTrueTypeFont, nextCustomFontId, normalizeCustomFontSources, normalizePrinterFontPath, sanitizePrinterFontPath, sha256Hex } from './utils/customFonts.js';
 import { ensureCustomFontLoaded } from './utils/fontLoader.js';
-import { buildGraphicDownloadPreamble, clampMagnification, effectiveMagnification, findGraphic, formatGraphicDownload, graphicPreambleSignature, graphicSourceDataUrl, graphicSourceFromBitmap, graphicBitmap, normalizeGraphicPath, sanitizeGraphicPath, syncRecallGraphics } from './utils/storedGraphics.js';
+import { buildGraphicDownloadPreamble, effectiveMagnification, findGraphic, formatGraphicDownload, graphicPreambleSignature, graphicSourceDataUrl, graphicSourceFromBitmap, graphicBitmap, normalizeGraphicPath, sanitizeGraphicPath, syncRecallGraphics } from './utils/storedGraphics.js';
 import { PropertyListenersManager } from './ui/PropertyListenersManager.js';
 import { TooltipManager } from './ui/TooltipManager.js';
 import { WarningParser } from './services/WarningParser.js';
@@ -1061,7 +1061,7 @@ export function initApp() {
       warningsList.innerHTML = warningsPanelRenderer.render(warnings);
     } else {
       warningsPanel.classList.add('hidden');
-      warningsPanel.classList.remove('warnings-collapsed');
+      warningsPanel.classList.remove('fs-chip-expanded');
     }
     onPanelLayoutChange();
     updateElementsList();

@@ -37,23 +37,17 @@ html.dark {
   --ink-2: #c7c4d7;
   --ink-3: #908fa0;
   --ink-4: #6b6f80;
-  --ink-5: #3a3d46;
   --line: #2a2c33;
   --line-2: #212329;
   --accent: #c7ccd4;
   --accent-soft: rgba(148, 163, 184, 0.18);
   --accent-soft-2: rgba(148, 163, 184, 0.10);
   --accent-ink: #c7ccd4;
-  --beta-bg: rgba(148, 163, 184, 0.18);
-  --beta-ink: #c7ccd4;
   --warn: #ffb4ab;
   --warn-soft: rgba(255, 180, 171, 0.16);
   --good: #6ee7a0;
   --good-soft: rgba(110, 231, 160, 0.16);
   --btn-ghost: #212329;
-  --amber: #fcd34d;
-  --amber-soft: rgba(252, 211, 77, 0.16);
-  --amber-ink: #fde68a;
 }
 
 html.dark body {
@@ -339,14 +333,12 @@ html.dark .fs-icon-btn.active { color: var(--d-accent-text); }
 html.dark .fs-icon-btn.active::before { background: var(--d-accent); }
 
 /* ---- Gallery template-detail modal ----
-   .btn-primary uses background:var(--ink) (light in dark mode) and the
-   danger button uses var(--warn) (light) — both leave white text
-   unreadable. Give them a proper solid fill, and force the title light. */
+   .btn-primary uses background:var(--ink) (light in dark mode), which
+   leaves white text unreadable. Give it a proper solid fill, and force
+   the title light. */
 html.dark .modal-body h2 { color: var(--d-text); }
 html.dark .btn-primary { background: var(--d-accent); color: #fff; }
 html.dark .btn-primary:hover { background: var(--d-accent-hover); }
-html.dark .confirm-actions .btn-primary.danger { background: #b42318; color: #fff; }
-html.dark .confirm-actions .btn-primary.danger:hover { background: #912018; }
 
 /* Modal backdrop scrims — these use slate-900 (rgba(15,23,42,…) / the
    bg-slate-900/* utilities), which tints the page blue. Use neutral black
